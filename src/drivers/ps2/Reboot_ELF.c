@@ -11,20 +11,13 @@
 #include <sys/stat.h>
 #include <fileXio_rpc.h>
 #include <sys/fcntl.h>
-#include <gsKit.h>
-
-/* TEMPORARY TEST: show a full-screen colour for about 3 seconds, to see how far the exit gets. */
-extern GSGLOBAL *gsGlobal;
-
-static void TestColor(u8 r, u8 g, u8 b)
-{
-	volatile int n = 0x4000000;
-	gsKit_mode_switch(gsGlobal, GS_ONESHOT);
-	gsKit_clear(gsGlobal, GS_SETREG_RGBAQ(r, g, b, 0x00, 0x00));
-	gsKit_queue_exec(gsGlobal);
-	gsKit_sync_flip(gsGlobal);
-	while (n--);
-}
+#include <iopcontrol.h>
+#define NEW_PADMAN
+#include <libpad.h>
+#include <libmtap.h>
+#ifdef SOUND_ON
+#include <audsrv.h>
+#endif
 
 // ELF-loading stuff
 #define ELF_MAGIC		0x464c457f
@@ -1896,16 +1889,23 @@ void RunLoaderElf(char *filename, char *party)
 	int i,ret;
 	char *argv[2];
 
-	TestColor(200, 0, 0);	/* red: exit function reached */
-
 	/* Memory card targets: let the PS2 kernel load them. It reboots the IOP
 	   and starts the ELF from a clean state, so the embedded loader is not used. */
 	if (party[0] == '\0' && !strncmp(filename, "mc", 2)) {
-		TestColor(0, 200, 0);	/* green: path is on a memory card */
+		/* Stop everything InitPS2() started, then give the IOP a clean reboot. */
+#ifdef SOUND_ON
+		audsrv_quit();
+#endif
+		padPortClose(0, 0);
+		mtapPortClose(0);
+		padEnd();
 		fioExit();
+
+		SifInitRpc(0);
+		while (!SifIopReset(NULL, 0)) {}
+		while (!SifIopSync()) {}
 		SifInitRpc(0);
 		SifExitRpc();
-		TestColor(0, 0, 200);	/* blue: about to call the PS2 kernel */
 		FlushCache(0);
 		FlushCache(2);
 		LoadExecPS2(filename, 0, NULL);
