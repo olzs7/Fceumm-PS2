@@ -19,7 +19,9 @@ static void DrawMessage(void) {
 		t = XBuf + (FSettings.LastSLine - 16) * 256;
 		if (t >= XBuf) {
 			DrawTextLineBG(t);
-			DrawTextTrans(t + 256 * 3 + (128 - strlen(errmsg) * 4), 256, (uint8*)errmsg, 4);
+			/* 3 = grey, 4 = red (see unvpalette): red only for failures */
+			uint8 color = (strstr(errmsg, "rror") || strstr(errmsg, "Cannot")) ? 4 : 3;
+			DrawTextTrans(t + 256 * 3 + (128 - strlen(errmsg) * 4), 256, (uint8*)errmsg, color);
 		}
 	}
 }
