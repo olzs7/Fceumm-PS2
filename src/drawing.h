@@ -8,7 +8,7 @@ void DrawTextLineBG(uint8 *dest) {
 		else offs = otable[y];
 
 		for (x = offs; x < (256 - offs); x++)
-			dest[y * 256 + x] = (dest[y * 256 + x] & 0x0f) | 0xC0;
+			dest[y * 256 + x] = 0xFF;	/* solid black, as in 0.90i */
 	}
 }
 
