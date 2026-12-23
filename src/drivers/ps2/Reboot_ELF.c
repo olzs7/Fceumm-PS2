@@ -1923,12 +1923,7 @@ void RunLoaderElf(char *filename, char *party)
 					eph[i].memsz - eph[i].filesz);
 	}
 
-/* Let's go.
-	 * The 0.93 browser uses fileXio for mass:/ and mc0:/ as well as HDD.
-	 * Release its EE-side RPC client state before resetting the RPC layer,
-	 * so the embedded ELF loader can initialize and bind fileXio cleanly.
-	 */
-	fileXioExit();
+/* Let's go.  */
 	fioExit();
 	SifInitRpc(0);
 	SifExitRpc();
