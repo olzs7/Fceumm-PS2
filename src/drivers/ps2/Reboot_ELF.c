@@ -11,13 +11,6 @@
 #include <sys/stat.h>
 #include <fileXio_rpc.h>
 #include <sys/fcntl.h>
-#include <iopcontrol.h>
-#define NEW_PADMAN
-#include <libpad.h>
-#include <libmtap.h>
-#ifdef SOUND_ON
-#include <audsrv.h>
-#endif
 
 // ELF-loading stuff
 #define ELF_MAGIC		0x464c457f
@@ -1888,28 +1881,6 @@ void RunLoaderElf(char *filename, char *party)
 	void *pdata;
 	int i,ret;
 	char *argv[2];
-
-	/* Memory card targets: let the PS2 kernel load them. It reboots the IOP
-	   and starts the ELF from a clean state, so the embedded loader is not used. */
-	if (party[0] == '\0' && !strncmp(filename, "mc", 2)) {
-		/* Stop everything InitPS2() started, then give the IOP a clean reboot. */
-#ifdef SOUND_ON
-		audsrv_quit();
-#endif
-		padPortClose(0, 0);
-		mtapPortClose(0);
-		padEnd();
-		fioExit();
-
-		SifInitRpc(0);
-		while (!SifIopReset(NULL, 0)) {}
-		while (!SifIopSync()) {}
-		SifInitRpc(0);
-		SifExitRpc();
-		FlushCache(0);
-		FlushCache(2);
-		LoadExecPS2(filename, 0, NULL);
-	}
 
 	if((!strncmp(party, "hdd0:", 5)) && (!strncmp(filename, "pfs0:", 5))){
 		char fakepath[128], *p;
