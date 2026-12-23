@@ -1882,6 +1882,17 @@ void RunLoaderElf(char *filename, char *party)
 	int i,ret;
 	char *argv[2];
 
+	/* Memory card targets: let the PS2 kernel load them. It reboots the IOP
+	   and starts the ELF from a clean state, so the embedded loader is not used. */
+	if (party[0] == '\0' && !strncmp(filename, "mc", 2)) {
+		fioExit();
+		SifInitRpc(0);
+		SifExitRpc();
+		FlushCache(0);
+		FlushCache(2);
+		LoadExecPS2(filename, 0, NULL);
+	}
+
 	if((!strncmp(party, "hdd0:", 5)) && (!strncmp(filename, "pfs0:", 5))){
 		char fakepath[128], *p;
 		if(0 > fileXioMount("pfs0:", party, FIO_MT_RDONLY))
