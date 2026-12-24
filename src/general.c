@@ -44,6 +44,47 @@ static char FileExt[2048];	/* Includes the . character, as in ".nes" */
 
 static char FileBaseDirectory[2048];
 
+extern uint32 iNESGameCRC32;	/* set by ines.c when an iNES ROM is loaded */
+
+static int FileExists(const char *path) {
+	FILE *fp = fopen(path, "rb");
+
+	if (!fp)
+		return 0;
+	fclose(fp);
+	return 1;
+}
+
+/* Name used for save states and battery saves, same scheme as 0.90i: the
+ * first 20 characters of the ROM name, then the ROM CRC32 for iNES games.
+ * This stays within the 32 character limit of the memory card.
+ * A file that already exists under the full ROM name (and not under the short
+ * one) keeps being used, so saves made with later builds are not lost. */
+static char *MakeSaveName(const char *dir, const char *sub, const char *ext) {
+	char *shortname = 0;
+	char *fullname = 0;
+
+	if (iNESGameCRC32)
+		asprintf(&shortname, "%s%s"PSS "%.20s%08X.%s", dir, sub, FileBase, (unsigned int)iNESGameCRC32, ext);
+	else
+		asprintf(&shortname, "%s%s"PSS "%.20s.%s", dir, sub, FileBase, ext);
+
+	if (FileExists(shortname))
+		return shortname;
+
+	/* the memory card cannot hold names longer than 32 characters */
+	if (!strncmp(dir, "mc", 2) && strlen(FileBase) + strlen(ext) + 1 > 32)
+		return shortname;
+
+	asprintf(&fullname, "%s%s"PSS "%s.%s", dir, sub, FileBase, ext);
+	if (FileExists(fullname)) {
+		free(shortname);
+		return fullname;
+	}
+	free(fullname);
+	return shortname;
+}
+
 void FCEUI_SetBaseDirectory(char *dir) {
 	strncpy(BaseDirectory, dir, 2047);
 	BaseDirectory[2047] = 0;
@@ -94,12 +135,16 @@ char *FCEU_MakeFName(int type, int id1, char *cd1) {
 				asprintf(&ret, "%s"PSS "fcs"PSS "%s.%s.%d.fcm", BaseDirectory, FileBase, md5_asciistr(GameInfo->MD5), id1);
 		}
 		break;
-	case FCEUMKF_STATE:
+	case FCEUMKF_STATE: {
+		char ext[8];
+
+		snprintf(ext, sizeof(ext), "fc%d", id1);
 		if (odirs[FCEUIOD_STATE])
-			asprintf(&ret, "%s"PSS "%s.fc%d", odirs[FCEUIOD_STATE], FileBase, id1);
+			ret = MakeSaveName(odirs[FCEUIOD_STATE], "", ext);
 		else
-			asprintf(&ret, "%s"PSS "fcs"PSS "%s.fc%d", BaseDirectory, FileBase, id1);
+			ret = MakeSaveName(BaseDirectory, PSS "fcs", ext);
 		break;
+	}
 	case FCEUMKF_SNAP:
 		if (FSettings.SnapName) {
 			if (odirs[FCEUIOD_SNAPS])
@@ -121,14 +166,21 @@ char *FCEU_MakeFName(int type, int id1, char *cd1) {
 		break;
 	case FCEUMKF_SAV:
 		if (odirs[FCEUIOD_NV])
-			asprintf(&ret, "%s"PSS "%s.%s", odirs[FCEUIOD_NV], FileBase, cd1);
+			ret = MakeSaveName(odirs[FCEUIOD_NV], "", cd1);
 		else
-			asprintf(&ret, "%s"PSS "sav"PSS "%s.%s", BaseDirectory, FileBase, cd1);
+			ret = MakeSaveName(BaseDirectory, PSS "sav", cd1);
 		if (stat(ret, &tmpstat) == -1) {
+			char *md5name = 0;
+
 			if (odirs[FCEUIOD_NV])
-				asprintf(&ret, "%s"PSS "%s.%s.%s", odirs[FCEUIOD_NV], FileBase, md5_asciistr(GameInfo->MD5), cd1);
+				asprintf(&md5name, "%s"PSS "%s.%s.%s", odirs[FCEUIOD_NV], FileBase, md5_asciistr(GameInfo->MD5), cd1);
 			else
-				asprintf(&ret, "%s"PSS "sav"PSS "%s.%s.%s", BaseDirectory, FileBase, md5_asciistr(GameInfo->MD5), cd1);
+				asprintf(&md5name, "%s"PSS "sav"PSS "%s.%s.%s", BaseDirectory, FileBase, md5_asciistr(GameInfo->MD5), cd1);
+			if (FileExists(md5name)) {
+				free(ret);
+				ret = md5name;
+			} else
+				free(md5name);
 		}
 		break;
 	case FCEUMKF_CHEAT:
@@ -153,6 +205,8 @@ char *FCEU_MakeFName(int type, int id1, char *cd1) {
 
 void GetFileBase(const char *f) {
 	const char *tp1, *tp3;
+
+	iNESGameCRC32 = 0;	/* a new game is being loaded */
 
  #if PSS_STYLE == 4
 	tp1 = ((char*)strrchr(f, ':'));
