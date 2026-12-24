@@ -462,6 +462,7 @@ int Browser_Menu()
 }
 
 extern void SetupNESGS();
+extern int game_screen; // init.c
 extern void SetupNESClut();
 
 extern void SND_SetNextSampleRate();
@@ -473,7 +474,7 @@ static void Ingame_Menu_Controls();
 #define INGAME_MENU_EXIT_I 9
 #define INGAME_MENU_PALETTE_I 7
 
-void Ingame_Menu()
+static void Ingame_Menu_Run()
 {
     int i, selection = 0;
     oldselect = -1;
@@ -667,6 +668,28 @@ void Ingame_Menu()
                     return;
             }
         }
+    }
+}
+
+/* The in-game menu uses the same full height layout as the other menus, then
+ * the game gets its "Interlacing: Off" mode back. */
+void Ingame_Menu()
+{
+    if (Settings.interlace) {
+        Ingame_Menu_Run();
+        return;
+    }
+
+    game_screen = 0;
+    init_custom_screen();
+    SetupNESGS(); // redraw the game picture behind the menu
+
+    Ingame_Menu_Run();
+
+    game_screen = 1;
+    if (!exitgame) {
+        init_custom_screen();
+        SetupNESGS();
     }
 }
 
