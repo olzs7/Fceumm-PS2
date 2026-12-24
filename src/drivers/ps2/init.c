@@ -161,6 +161,10 @@ void InitPS2()
     mtapPortOpen(0);
 }
 
+/* 1 while a game is running. The menus always use the full height layout
+ * (as in 0.90i), "Interlacing: Off" is applied to the game picture only. */
+int game_screen = 0;
+
 void init_custom_screen()
 {
     if (Settings.display == 0) {
@@ -189,7 +193,7 @@ void init_custom_screen()
     }
 
     if (Settings.display == 0 || Settings.display == 1) {
-        if (!Settings.interlace) {
+        if (!Settings.interlace && game_screen) {
             gsGlobal->Interlace = GS_NONINTERLACED;
             gsGlobal->Field = GS_FRAME;
             gsGlobal->Height = gsGlobal->Height / 2;

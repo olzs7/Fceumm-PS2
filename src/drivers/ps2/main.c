@@ -587,6 +587,7 @@ extern  int Get_NESInput();
 
 static  int PS2_LoadGame(char *path);
 static void SetupNESTexture();
+extern int game_screen; // init.c
        void SetupNESClut();
        void SetupNESGS();
 static void DoFun();
@@ -764,10 +765,14 @@ int main(int argc, char *argv[])
 
         Set_NESInput();
         SetupNESClut();
+        game_screen = 1;
+        if (!Settings.interlace)
+            init_custom_screen(); // switch to the non interlaced mode for the game
         SetupNESGS();
 
         while (CurGame) // FCEUI_CloseGame turns this false
             DoFun();
+        game_screen = 0; // the ROM browser sets the menu mode again
 
 #ifdef SOUND_ON
         audsrv_stop_audio();
