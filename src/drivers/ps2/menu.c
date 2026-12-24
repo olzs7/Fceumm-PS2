@@ -62,6 +62,10 @@ extern u8 selected_dir;
 extern u8 exitgame;
 extern int FONT_HEIGHT;
 
+/* With interlacing off the screen is only 224/256 lines high: use almost all of it. */
+#define MENU_TOP    (gsGlobal->Height < 300 ? 4 : gsGlobal->Height * 0.15)
+#define MENU_BOTTOM (gsGlobal->Height < 300 ? gsGlobal->Height - 8 : gsGlobal->Height * 0.85 + FONT_HEIGHT)
+
 //void font_print(GSGLOBAL *gsGlobal, float X, float Y, int Z, unsigned long color, char *String);
 
 static inline char* strzncpy(char *d, const char *s, size_t l) { d[0] = 0; return strncat(d, s, l); }
@@ -229,9 +233,9 @@ int Browser_Menu()
     int option_changed = 0;
 
     int menu_x1 = gsGlobal->Width  * 0.25;
-    int menu_y1 = gsGlobal->Height * 0.15;
+    int menu_y1 = MENU_TOP;
     int menu_x2 = gsGlobal->Width  * 0.75;
-    int menu_y2 = gsGlobal->Height * 0.85 + FONT_HEIGHT;
+    int menu_y2 = MENU_BOTTOM;
     int text_line = menu_y1 + 4;
 
     char options[BROWSER_MENU_N][32] = {
@@ -361,9 +365,9 @@ int Browser_Menu()
                     init_custom_screen();
 
                     menu_x1 = gsGlobal->Width  * 0.25;
-                    menu_y1 = gsGlobal->Height * 0.15;
+                    menu_y1 = MENU_TOP;
                     menu_x2 = gsGlobal->Width  * 0.75;
-                    menu_y2 = gsGlobal->Height * 0.85 + FONT_HEIGHT;
+                    menu_y2 = MENU_BOTTOM;
                     text_line = menu_y1 + 4;
                     option_changed = 1;
                     break;
@@ -379,9 +383,9 @@ int Browser_Menu()
                     init_custom_screen();
 
                     menu_x1 = gsGlobal->Width  * 0.25;
-                    menu_y1 = gsGlobal->Height * 0.15;
+                    menu_y1 = MENU_TOP;
                     menu_x2 = gsGlobal->Width  * 0.75;
-                    menu_y2 = gsGlobal->Height * 0.85 + FONT_HEIGHT;
+                    menu_y2 = MENU_BOTTOM;
                     text_line = menu_y1 + 4;
                     option_changed = 1;
                     break;
@@ -477,9 +481,9 @@ void Ingame_Menu()
     int option_changed = 0;
 
     int menu_x1 = gsGlobal->Width  * 0.25;
-    int menu_y1 = gsGlobal->Height * 0.15;
+    int menu_y1 = MENU_TOP;
     int menu_x2 = gsGlobal->Width  * 0.75;
-    int menu_y2 = gsGlobal->Height * 0.85 + FONT_HEIGHT;
+    int menu_y2 = MENU_BOTTOM;
 
     int text_line = menu_y1 + 4;
 
@@ -752,9 +756,9 @@ static void Ingame_Menu_Controls()
     int option_changed = 0;
 
     int menu_x1 = gsGlobal->Width  * 0.25;
-    int menu_y1 = gsGlobal->Height * 0.15;
+    int menu_y1 = MENU_TOP;
     int menu_x2 = gsGlobal->Width  * 0.75;
-    int menu_y2 = gsGlobal->Height * 0.85 + FONT_HEIGHT;
+    int menu_y2 = MENU_BOTTOM;
 
     int text_line = menu_y1 + 4;
 
