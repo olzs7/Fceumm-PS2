@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <tamtypes.h>
 #include <loadfile.h>
+#include <iopcontrol.h>
+#include <iopheap.h>
 #include <kernel.h>
 #include <sifrpc.h>
 #include <string.h>
@@ -2417,6 +2419,26 @@ static unsigned char sdk_loader_elf[] __attribute__((aligned(16))) = {
 	0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 };
 
+// Put the IOP back to a plain state with the memory card drivers of the console
+// ROM, as the test program did before it started the loader.
+static void ResetIOPForExit(void)
+{
+	SifInitRpc(0);
+	fioExit();
+	SifExitIopHeap();
+	SifLoadFileExit();
+	SifExitRpc();
+
+	SifInitRpc(0);
+	while (!SifIopReset(NULL, 0)) {};
+	while (!SifIopSync()) {};
+	SifInitRpc(0);
+
+	SifLoadModule("rom0:SIO2MAN", 0, NULL);
+	SifLoadModule("rom0:MCMAN", 0, NULL);
+	SifLoadModule("rom0:MCSERV", 0, NULL);
+}
+
 static void RunSdkLoader(char *filename)
 {
 	u8 *boot_elf = (u8 *)&sdk_loader_elf;
@@ -2428,6 +2450,8 @@ static void RunSdkLoader(char *filename)
 
 	if (_lw((u32)&eh->ident) != ELF_MAGIC)
 		return;
+
+	ResetIOPForExit();
 
 	eph = (elf_pheader_t *)(boot_elf + eh->phoff);
 	for (i = 0; i < eh->phnum; i++)
@@ -2444,7 +2468,7 @@ static void RunSdkLoader(char *filename)
 	}
 
 	fioExit();
-	SifInitRpc(0);
+	SifLoadFileExit();
 	SifExitRpc();
 	FlushCache(0);
 	FlushCache(2);
