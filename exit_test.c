@@ -1,5 +1,5 @@
-/* Test program only: starts mc0:/BOOT/BOOT.ELF right away, using the same
- * embedded loader and the same build tools as the emulator. */
+/* Test program only: starts mc0:/BOOT/BOOT.ELF right away, built with the
+ * latest ps2dev tools, to compare with the old ones. */
 #include <tamtypes.h>
 #include <kernel.h>
 #include <sifrpc.h>
@@ -7,7 +7,6 @@
 #include <loadfile.h>
 #include <debug.h>
 
-extern void RunLoaderElf(char *filename, char *party);
 
 int main(int argc, char *argv[])
 {
@@ -24,12 +23,12 @@ int main(int argc, char *argv[])
 	SifLoadModule("rom0:MCSERV", 0, NULL);
 
 	init_scr();
-	scr_printf("\n\n\n   EXIT TEST: starting mc0:/BOOT/BOOT.ELF\n");
+	scr_printf("\n\n\n   EXIT TEST 2: starting mc0:/BOOT/BOOT.ELF\n");
 	for (i = 0; i < 100000000; i++) {};
 
-	RunLoaderElf("mc0:/BOOT/BOOT.ELF", "");
+	LoadExecPS2("mc0:/BOOT/BOOT.ELF", 0, NULL);
 
-	scr_printf("   RunLoaderElf returned\n");
+	scr_printf("   LoadExecPS2 returned\n");
 	SleepThread();
 	return 0;
 }
