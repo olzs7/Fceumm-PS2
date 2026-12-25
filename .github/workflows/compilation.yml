@@ -13,7 +13,7 @@ jobs:
       
     - name: Compile project
       run: |
-        docker run --rm -v ${{ github.workspace }}:/workspace -w /workspace ps2dev/ps2dev:v1.0 sh -c "apk add build-base git zip && make CDSUPPORT=1 NOT_PACKED=1"
+        docker run --rm -v ${{ github.workspace }}:/workspace -w /workspace ps2dev/ps2dev:latest sh -c "apk add build-base git zip && make CDSUPPORT=1 NOT_PACKED=1"
         
     - name: Get short SHA
       id: slug
