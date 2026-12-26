@@ -1,0 +1,8 @@
+--- a/src/drivers/ps2/Reboot_ELF.c
++++ b/src/drivers/ps2/Reboot_ELF.c
+@@
+ 	fioExit();
+-	SifInitRpc(0);
+-	SifExitRpc();
+ 	FlushCache(0);
+ 	FlushCache(2);
