@@ -2444,8 +2444,6 @@ static void RunSdkLoader(char *filename)
 	}
 
 	fioExit();
-	SifInitRpc(0);
-	SifExitRpc();
 	FlushCache(0);
 	FlushCache(2);
 
