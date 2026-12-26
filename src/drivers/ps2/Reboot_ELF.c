@@ -4,6 +4,10 @@
 #include <stdio.h>
 #include <tamtypes.h>
 #include <loadfile.h>
+#include <libpad.h>
+#ifdef SOUND_ON
+#include <audsrv.h>
+#endif
 #include <kernel.h>
 #include <sifrpc.h>
 #include <string.h>
@@ -2609,6 +2613,14 @@ static void RunSdkLoader(char *filename)
 	if (_lw((u32)&eh->ident) != ELF_MAGIC)
 		return;
 
+	/* stop sound and controllers while their IOP drivers are still running */
+#ifdef SOUND_ON
+	audsrv_quit();
+#endif
+	padPortClose(0, 0);
+	padPortClose(1, 0);
+	padEnd();
+
 	eph = (elf_pheader_t *)(boot_elf + eh->phoff);
 	for (i = 0; i < eh->phnum; i++)
 	{
@@ -2626,6 +2638,8 @@ static void RunSdkLoader(char *filename)
 	fioExit();
 	SifInitRpc(0);
 	SifExitRpc();
+	/* reset DMA, VIF, VU, GIF, IPU and interrupt controller of the EE */
+	ResetEE(0x7f);
 	FlushCache(0);
 	FlushCache(2);
 
