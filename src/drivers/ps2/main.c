@@ -1,5 +1,8 @@
 #include <stdio.h>
 #include <kernel.h>
+#include <sifrpc.h>
+#include <iopcontrol.h>
+#include <loadfile.h>
 #include <fileio.h>
 #include <string.h>
 #include <libjpg.h>
@@ -623,6 +626,18 @@ int main(int argc, char *argv[])
     mpartitions[0][0] = 0;
     mpartitions[1][0] = 0;
     mpartitions[2][0] = 0;
+
+    /* TEST ONLY: leave before the emulator sets anything up */
+    *(volatile u64 *)0x120000e0 = 0x00ff00; /* green: test build reached main() */
+    for (sometime = 0; sometime < 400000000; sometime++) { asm volatile(""); }
+    SifInitRpc(0);
+    while (!SifIopReset(NULL, 0)) {};
+    while (!SifIopSync()) {};
+    SifInitRpc(0);
+    SifLoadModule("rom0:SIO2MAN", 0, NULL);
+    SifLoadModule("rom0:MCMAN", 0, NULL);
+    SifLoadModule("rom0:MCSERV", 0, NULL);
+    RunLoaderElf("mc0:/BOOT/exit-test.elf", "");
 
     // Setup PS2 here
     InitPS2();
