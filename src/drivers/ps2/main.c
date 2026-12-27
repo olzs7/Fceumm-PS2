@@ -599,6 +599,12 @@ static void SND_Init();
        void SND_SetNextSampleRate();
         int SND_GetCurrSampleRate();
 
+/* Do not let libkernel patch the console kernel before main() (0.90i did not
+ * do it either). The patches stay behind after Exit to ELF. */
+void _InitSys(void)
+{
+}
+
 int main(int argc, char *argv[])
 {
     int ret, sometime;
