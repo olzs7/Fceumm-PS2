@@ -2470,10 +2470,7 @@ void RunLoaderElf(char *filename, char *party)
 	int i,ret;
 	char *argv[2];
 
-	if (!strncmp(filename, "mc", 2)) {
-		RunSdkLoader(filename);
-		return;
-	}
+	/* test: mc0 paths also use the old ELF_Loader, as in 0.90i */
 
 	if((!strncmp(party, "hdd0:", 5)) && (!strncmp(filename, "pfs0:", 5))){
 		char fakepath[128], *p;
