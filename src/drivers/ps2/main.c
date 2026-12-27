@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <kernel.h>
 #include <fileio.h>
 #include <string.h>
 #include <libjpg.h>
@@ -603,6 +604,13 @@ static void SND_Init();
  * do it either). The patches stay behind after Exit to ELF. */
 void _InitSys(void)
 {
+}
+
+/* The SDK ExecPS2() needs a buffer that only _InitSys() sets up, so call the
+ * kernel directly. */
+s32 ExecPS2(void *entry, void *gp, int num_args, char *args[])
+{
+    return _ExecPS2(entry, gp, num_args, args);
 }
 
 int main(int argc, char *argv[])
