@@ -58,7 +58,7 @@ FCEU_DIR := ./src
 DRIVER_OBJS += iomanX_irx.o fileXio_irx.o ps2dev9_irx.o \
     ps2atad_irx.o ps2hdd_irx.o ps2fs_irx.o \
     poweroff_irx.o freesd_irx.o audsrv_irx.o usbd_irx.o \
-    usbhdfsd_irx.o SMSUTILS_irx.o
+    usbhdfsd_irx.o SMSUTILS_irx.o ds34usb_irx.o
 ifeq ($(CDSUPPORT),1)	
 	DRIVER_OBJS  += cdvd_irx.o
 endif
@@ -136,6 +136,12 @@ $(PS2_DIR)/irx/usbd_irx.c:
 
 $(PS2_DIR)/irx/usbhdfsd_irx.c:
 	bin2c ./usbhdfsd.irx $(PS2_DIR)/irx/usbhdfsd_irx.c usbhdfsd_irx
+
+# DualShock 4 USB driver (IOP module)
+$(PS2_DIR)/irx/ds34usb_irx.c: $(PS2_DIR)/ds34usb.iopc
+	$(IOP_CC) -D_IOP -fno-builtin -Os -G0 -Wall -I$(PS2SDK)/iop/include -I$(PS2SDK)/common/include -x c -c $< -o $(PS2_DIR)/irx/ds34usb.iop.o
+	$(IOP_CC) -nostdlib -s -o $(PS2_DIR)/irx/ds34usb.irx $(PS2_DIR)/irx/ds34usb.iop.o -L$(PS2SDK)/iop/lib -lkernel -lgcc
+	bin2c $(PS2_DIR)/irx/ds34usb.irx $@ ds34usb_irx
 
 ifeq ($(CDSUPPORT),1)
 $(PS2_DIR)/irx/cdvd_irx.c:
