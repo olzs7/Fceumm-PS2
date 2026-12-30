@@ -92,6 +92,11 @@ void FCEUI_SetBaseDirectory(char *dir) {
 
 static char *odirs[FCEUIOD__COUNT] = { 0, 0, 0, 0, 0, 0 };		// odirs, odors. ^_^
 
+void FCEUI_SetSaveDirs(char *dir) {
+	odirs[FCEUIOD_STATE] = dir;
+	odirs[FCEUIOD_NV] = dir;
+}
+
 void FCEUI_SetDirOverride(int which, char *n) {
 	odirs[which] = n;
 

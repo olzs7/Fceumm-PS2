@@ -214,6 +214,8 @@ void FCEUI_CheatSearchSetCurrentAsOriginal(void);
 #define FCEUIOD__COUNT  6
 
 void FCEUI_SetDirOverride(int which, char *n);
+/* states and battery saves only, without rescanning the state slots */
+void FCEUI_SetSaveDirs(char *dir);
 
 void FCEUI_MemDump(uint16 a, int32 len, void (*callb)(uint16 a, uint8 v));
 uint8 FCEUI_MemSafePeek(uint16 A);
