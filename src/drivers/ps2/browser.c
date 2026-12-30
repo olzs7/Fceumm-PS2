@@ -803,7 +803,7 @@ char* Browser(int files_too, int menu_id)
             }
         } // End if file selected
         if (selected_dir) {
-            if (!strncmp(path, "pfs", 3) && menu_id)
+            if (!strncmp(path, "pfs", 3) && menu_id == 1)
                 needed_path[1] = part_num;
             if (strcmp(path, "hdd0:/")) {
                 //free(FileEntry);

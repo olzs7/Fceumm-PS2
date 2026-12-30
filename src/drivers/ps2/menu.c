@@ -220,8 +220,8 @@ static int menu_input(int port, int center_screen)
     return change;
 }
 
-#define BROWSER_MENU_N 12
-#define BROWSER_MENU_EXIT_I 11
+#define BROWSER_MENU_N 14
+#define BROWSER_MENU_EXIT_I 13
 
 int Browser_Menu()
 {
@@ -244,6 +244,8 @@ int Browser_Menu()
         { "Configure Save Path: " },
         { "" },
         { "Configure ELF Path:  " },
+        { "" },
+        { "Configure Home Path: " },
         { "" },
         { "Save FCEUltra.cnf"},
         { "Power Off" },
@@ -289,6 +291,9 @@ int Browser_Menu()
             case 7:
                 strzncpy(options_state[7], Settings.elfpath, 38);
                 break;
+            case 9:
+                strzncpy(options_state[9], Settings.homepath, 38);
+                break;
         }
     }
 
@@ -302,6 +307,8 @@ int Browser_Menu()
         if (selection == 5 && oldselect == 6) { selection--; }
         if (selection == 7 && oldselect == 6) { selection++; } // 7 is elfpath
         if (selection == 7 && oldselect == 8) { selection--; }
+        if (selection == 9 && oldselect == 8) { selection++; } // 9 is homepath
+        if (selection == 9 && oldselect == 10) { selection--; }
 
         if ((oldselect != selection) || option_changed) {
 
@@ -436,11 +443,30 @@ int Browser_Menu()
                     option_changed = 1;
                     selected = 0;
                     break;
-                case 8: // Save CNF
+                case 8: // Configure Home Path (folder the browser starts in)
+                    h = 0;
+                    selection = 0;
+                    oldselect = -1;
+                    selected = 0;
+                    strcpy(path, "path");
+                    strzncpy(Settings.homepath, Browser(0, 3), sizeof(Settings.homepath) - 1);
+                    // Device list chosen (or HDD, which is not supported): no home folder
+                    if (!strchr(Settings.homepath, '/') || !strncmp(Settings.homepath, "pfs", 3))
+                        Settings.homepath[0] = 0;
+                    strzncpy(options_state[9], Settings.homepath, 38);
+                    selected_dir = 0;
+                    h = 0;
+                    selection = 0;
+                    oldselect = -1;
+                    strcpy(path, "path");
+                    option_changed = 1;
+                    selected = 0;
+                    break;
+                case 10: // Save CNF
                     fioMkdir("mc0:FCEUMM");
                     Save_Global_CNF("mc0:/FCEUMM/FCEUltra.cnf");
                     break;
-                case 9: // Power Off
+                case 11: // Power Off
                     poweroffShutdown();
                     if (Settings.display == 1)
                         power_off = 50/4;
@@ -448,9 +474,9 @@ int Browser_Menu()
                         power_off = 60/4;
                     option_changed = 1;
                     break;
-                case 10: // Exit to ELF
+                case 12: // Exit to ELF
                     return 2;
-                case 11: // Exit Options Menu
+                case 13: // Exit Options Menu
                     selected = 0;
                     return 1;
 

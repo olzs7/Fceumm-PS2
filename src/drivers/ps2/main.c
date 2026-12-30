@@ -3,6 +3,7 @@
 #include <malloc.h>
 #define NEWLIB_PORT_AWARE
 #include <fileio.h>
+#include <fileXio_rpc.h>
 #include <string.h>
 #include <libjpg_ps2_addons.h>
 
@@ -12,6 +13,8 @@
 
 #include "ps2fceu.h"
 #include "ds4pad.h"
+
+static inline char* strzncpy(char *d, const char *s, size_t l) { d[0] = 0; return strncat(d, s, l); }
 extern char path[4096];
 extern vars Settings;
 extern skin FCEUSkin;
@@ -603,6 +606,29 @@ static void SND_Init();
        void SND_SetNextSampleRate();
         int SND_GetCurrSampleRate();
 
+// Make the browser open in the configured home folder. USB and MX4SIO drives
+// take a moment to appear after boot, so wait up to about 5 seconds for them.
+// If the folder can't be opened the browser falls back to the device list.
+static void GoToHomeFolder(void)
+{
+    int dd, i;
+
+    if (!Settings.homepath[0])
+        return;
+
+    if (!strncmp(Settings.homepath, "mass", 4)) {
+        for (i = 0; i < 300; i++) {
+            if ((dd = fileXioDopen(Settings.homepath)) >= 0) {
+                fileXioDclose(dd);
+                break;
+            }
+            gsKit_vsync_wait();
+        }
+    }
+
+    strzncpy(path, Settings.homepath, sizeof(path) - 1);
+}
+
 int main(int argc, char *argv[])
 {
     int ret, sometime;
@@ -755,6 +781,8 @@ int main(int argc, char *argv[])
     SND_Init();
 
     SetupNESTexture();
+
+    GoToHomeFolder();
 
     // Main emulation loop
     for (;;) {

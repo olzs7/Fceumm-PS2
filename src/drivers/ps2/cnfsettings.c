@@ -12,6 +12,8 @@
 #include "../../driver.h"
 #include "ds4pad.h"
 
+static inline char* strzncpy(char *d, const char *s, size_t l) { d[0] = 0; return strncat(d, s, l); }
+
 extern GSGLOBAL *gsGlobal;
 
 vars Settings;
@@ -244,6 +246,7 @@ void Load_Global_CNF(char *CNF_path_p)
         else if (!strcmp(name, "Elfpath"))          { strcpy(Settings.elfpath,  value); }
         else if (!strcmp(name, "Savepath"))         { strcpy(Settings.savepath, value); }
         else if (!strcmp(name, "Skinpath"))         { strcpy(Settings.skinpath, value); }
+        else if (!strcmp(name, "Homepath"))         { strzncpy(Settings.homepath, value, sizeof(Settings.homepath) - 1); }
         // Player 1 Settings
         else if (!strcmp(name, "JOY1_Menu"))        { Settings.PlayerInput[0][0]  = (u16)strtoul(value, NULL, 16); }
         else if (!strcmp(name, "JOY1_SaveState"))   { Settings.PlayerInput[0][1]  = (u16)strtoul(value, NULL, 16); }
@@ -518,6 +521,7 @@ void Save_Global_CNF(char *CNF_path_p)
         "Elfpath         = %s\r\n"
         "Savepath        = %s\r\n"
         "Skinpath        = %s\r\n"
+        "Homepath        = %s\r\n"
         ";Player 1 Controls\r\n"
         "JOY1_Menu         = 0x%04x\r\n"
         "JOY1_SaveState    = 0x%04x\r\n"
@@ -584,6 +588,7 @@ void Save_Global_CNF(char *CNF_path_p)
         temp1,
         temp2,
         Settings.skinpath,
+        Settings.homepath,
         Settings.PlayerInput[0][0],
         Settings.PlayerInput[0][1],
         Settings.PlayerInput[0][2],
@@ -700,6 +705,7 @@ void Default_Global_CNF()
     strcpy(Settings.savepath, "mc0:/FCEUMM/");
     apply_savepath();
     strcpy(Settings.skinpath, "mc0:/FCEUMM/skin.cnf");
+    Settings.homepath[0] = 0; // Start at the device list
 
     int player;
     for (player = 0; player < 4; player++) {
