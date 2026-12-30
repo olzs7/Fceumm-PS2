@@ -28,7 +28,7 @@ FILE *FCEUD_UTF8fopen(const char *fn, const char *mode)
                 strncpy(dir, fn, len);
                 dir[len] = '\0';
 #ifdef __PS2__
-                mkdir(dir); /* PS2 SDK mkdir takes only one argument */
+                mkdir(dir, 0755); /* newer PS2 SDK: two arguments */
 #else
                 mkdir(dir, 0755); /* ignore return – dir may already exist */
 #endif
