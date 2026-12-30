@@ -465,8 +465,8 @@ extern  int SND_GetCurrSampleRate();
 
 static void Ingame_Menu_Controls();
 
-#define INGAME_MENU_N 11
-#define INGAME_MENU_EXIT_I 9
+#define INGAME_MENU_N 12
+#define INGAME_MENU_EXIT_I 10
 #define INGAME_MENU_PALETTE_I 7
 
 void Ingame_Menu()
@@ -493,6 +493,7 @@ void Ingame_Menu()
         { "Configure Input >" },
         { "Pal: " },
         { "Reset Game" },
+        { "Vibration: " },
         { "Exit Menu" },
         { "Exit Game" },
     };
@@ -527,6 +528,9 @@ void Ingame_Menu()
                     strcpy(options_state[i], "Default (FCEU)");
                 else
                     strcpy(options_state[i], palettes[Settings.current_palette - 1].desc);
+                break;
+            case 9:
+                strcpy(options_state[i], Settings.vibration ? "On" : "Off");
                 break;
         }
     }
@@ -652,10 +656,15 @@ void Ingame_Menu()
                     FCEUI_ResetNES();
                     SetupNESGS();
                     return;
-                case 9:
+                case 9: // Vibration
+                    Settings.vibration ^= 1;
+                    strcpy(options_state[i], Settings.vibration ? "On" : "Off");
+                    option_changed = 1;
+                    break;
+                case 10:
                     SetupNESGS();
                     return;
-                case 10:
+                case 11:
                     fdsswap = 0;
                     statenum = 0;
                     exitgame = 1;

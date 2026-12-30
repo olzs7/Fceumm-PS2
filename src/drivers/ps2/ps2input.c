@@ -306,16 +306,16 @@ static unsigned char Get_PS2Input(int mport)
 
         // Tactile rumble on A / B press or Turbo A / B active
         if (actuators[mport] != 0) {
-            int fire = (new_pad[mport] & Settings.PlayerInput[mport][5]) ||
+            int fire = Settings.vibration && ((new_pad[mport] & Settings.PlayerInput[mport][5]) ||
                        (new_pad[mport] & Settings.PlayerInput[mport][6]) ||
                        ((paddata[mport] & Settings.PlayerInput[mport][13]) && !rapid_a[mport]) ||
-                       ((paddata[mport] & Settings.PlayerInput[mport][14]) && !rapid_b[mport]);
+                       ((paddata[mport] & Settings.PlayerInput[mport][14]) && !rapid_b[mport]));
 
             if (fire) {
                 rumble_timer[mport] = 3; // pulse length (~3 frames)
             }
 
-            if (rumble_timer[mport] > 0) {
+            if (Settings.vibration && rumble_timer[mport] > 0) {
                 actAlign[mport][0] = 1;  // small motor ON (crisp tap)
                 actAlign[mport][1] = 90; // large motor gentle thump (0-255)
                 padSetActDirect(port, slot, actAlign[mport]);

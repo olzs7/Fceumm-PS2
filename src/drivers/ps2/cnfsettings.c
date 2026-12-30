@@ -198,6 +198,7 @@ void Load_Global_CNF(char *CNF_path_p)
         else if (!strcmp(name, "Sound"))            { Settings.sound            = atoi(value); }
         else if (!strcmp(name, "AutofirePattern"))  { Settings.autofire_pattern = atoi(value); }
         else if (!strcmp(name, "Palette"))          { Settings.current_palette  = atoi(value); }
+        else if (!strcmp(name, "Vibration"))        { Settings.vibration        = atoi(value); }
         else if (!strcmp(name, "Elfpath"))          { strcpy(Settings.elfpath,  value); }
         else if (!strcmp(name, "Savepath"))         { strcpy(Settings.savepath, value); }
         else if (!strcmp(name, "Skinpath"))         { strcpy(Settings.skinpath, value); }
@@ -471,6 +472,7 @@ void Save_Global_CNF(char *CNF_path_p)
         "Sound           = %d\r\n"
         "AutofirePattern = %d\r\n"
         "Palette         = %d\r\n"
+        "Vibration       = %d\r\n"
         "Elfpath         = %s\r\n"
         "Savepath        = %s\r\n"
         "Skinpath        = %s\r\n"
@@ -536,6 +538,7 @@ void Save_Global_CNF(char *CNF_path_p)
         Settings.sound,
         Settings.autofire_pattern,
         Settings.current_palette,
+        Settings.vibration,
         temp1,
         temp2,
         Settings.skinpath,
@@ -650,6 +653,7 @@ void Default_Global_CNF()
     Settings.input_4p_adaptor = 0; // False
     Settings.autofire_pattern = 0; // 0 - 1-on, 1-off
     Settings.current_palette  = 0; // 0 - Default
+    Settings.vibration        = 1; // On
     strcpy(Settings.elfpath,  "mc0:/BOOT/BOOT.ELF");
     strcpy(Settings.savepath, "mc0:/FCEUMM/");
     apply_savepath();
