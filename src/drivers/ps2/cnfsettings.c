@@ -176,16 +176,16 @@ void Load_Global_CNF(char *CNF_path_p)
             strcpy(CNF_path_p, partpath);
 
             printf("partpath: %s\n", CNF_path_p);
-            fd = fileXioOpen(CNF_path_p, O_RDONLY, 0);
+            fd = fileXioOpen(CNF_path_p, FIO_O_RDONLY, 0);
         }
     }
     else {
-        fd = fioOpen(CNF_path_p, O_RDONLY);
+        fd = fioOpen(CNF_path_p, FIO_O_RDONLY);
     }
     if (fd < 0) {
         printf("Load_CNF %s Open failed %d.\r\n", CNF_path_p, fd);
         strcpy(CNF_path_p, "mc0:/FCEUMM/FCEUltra.cnf");
-        fd = fioOpen(CNF_path_p, O_RDONLY);
+        fd = fioOpen(CNF_path_p, FIO_O_RDONLY);
         if (fd < 0) {
             printf("Load_CNF %s Open failed %d.\r\n", CNF_path_p, fd);
             return;
@@ -357,7 +357,7 @@ void Load_Skin_CNF(char *CNF_path_p)
     size_t CNF_size;
     char  *RAM_p, *CNF_p, *name, *value;
 
-    fd = fioOpen(CNF_path_p, O_RDONLY);
+    fd = fioOpen(CNF_path_p, FIO_O_RDONLY);
     if (fd < 0) {
         printf("Load_CNF %s Open failed %d.\r\n", CNF_path_p, fd);
         return;
@@ -434,7 +434,7 @@ void Save_Skin_CNF(char *CNF_path_p)
     // Note that the final argument above measures accumulated string size,
     // used for fioWrite below, so it's not one of the config variables.
 
-    fd = fioOpen(CNF_path_p, O_CREAT | O_WRONLY | O_TRUNC);
+    fd = fioOpen(CNF_path_p, FIO_O_CREAT | FIO_O_WRONLY | FIO_O_TRUNC);
     if (fd >= 0) {
         if (CNF_size == fioWrite(fd, CNF_p, CNF_size))
             CNF_edited = false;
@@ -619,7 +619,7 @@ void Save_Global_CNF(char *CNF_path_p)
     // Note that the final argument above measures accumulated string size,
     // used for fioWrite below, so it's not one of the config variables.
 
-    fd = fioOpen(CNF_path_p, O_CREAT | O_WRONLY | O_TRUNC);
+    fd = fioOpen(CNF_path_p, FIO_O_CREAT | FIO_O_WRONLY | FIO_O_TRUNC);
     if (fd >= 0) {
         if (CNF_size == fioWrite(fd, CNF_p, CNF_size))
             CNF_edited = false;
