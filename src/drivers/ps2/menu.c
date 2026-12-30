@@ -568,7 +568,7 @@ void Ingame_Menu()
                 printXY(options_buffer, menu_x1+10, y1, 4, FCEUSkin.highlight, 1, 0);
             }
             else {
-                menu_primitive("Options", &MENU_TEX, menu_x1, menu_y1, menu_x2, menu_y2);
+                menu_primitive(DS4_StatusText(), &MENU_TEX, menu_x1, menu_y1, menu_x2, menu_y2);
 
                 for (i = 0; i < INGAME_MENU_N; i++) {
                     strcpy(options_buffer, options[i]);

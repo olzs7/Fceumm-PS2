@@ -1,6 +1,7 @@
 #include <tamtypes.h>
 #include <kernel.h>
 #include <sifrpc.h>
+#include <stdio.h>
 
 #include "libpad.h"
 #include "ds4pad.h"
@@ -13,6 +14,19 @@ static SifRpcClientData_t ds4_client;
 static u8 ds4_buf[64] __attribute__((aligned(64)));
 static int ds4_ready = 0;
 static int ds4_connected = 0;
+static u8 ds4_diag[8];
+static char ds4_text[48];
+int ds4_module_id = 0;
+int ds4_module_res = -1;
+
+char *DS4_StatusText(void)
+{
+    sprintf(ds4_text, "L%d,%d B%d N%d %02X%02X:%02X%02X S%d E%d",
+            ds4_module_id, ds4_module_res, ds4_ready, ds4_diag[0],
+            ds4_diag[1], ds4_diag[2], ds4_diag[3], ds4_diag[4],
+            ds4_diag[5], ds4_diag[6]);
+    return ds4_text;
+}
 
 void DS4_Init(void)
 {
@@ -87,7 +101,14 @@ int ReadPads(int port, int slot, struct padButtonStatus *buttons)
     ds4_rumble = 0;
 
     ds4_connected = 0;
-    if (SifCallRpc(&ds4_client, 1, 0, ds4_buf, 1, ds4_buf, 8, NULL, NULL) < 0 || !ds4_buf[0])
+    if (SifCallRpc(&ds4_client, 1, 0, ds4_buf, 1, ds4_buf, 16, NULL, NULL) < 0)
+        return ps2;
+    {
+        int i;
+        for (i = 0; i < 8; i++)
+            ds4_diag[i] = ds4_buf[8 + i];
+    }
+    if (!ds4_buf[0])
         return ps2;
     ds4_connected = 1;
 

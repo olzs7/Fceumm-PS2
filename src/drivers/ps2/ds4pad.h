@@ -8,6 +8,11 @@ extern int ds4_rumble;
 
 void DS4_Init(void);
 
+/* diagnostic line shown as the title of the in-game menu */
+char *DS4_StatusText(void);
+extern int ds4_module_id;
+extern int ds4_module_res;
+
 /*
  * Like padRead(), but player 1 also gets the DualShock 4 on USB.
  * Returns non zero when "buttons" holds usable data.
