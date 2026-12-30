@@ -151,8 +151,6 @@ void InitPS2()
     SifExecModuleBuffer(&bdmfs_fatfs_irx, size_bdmfs_fatfs_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&usbmass_bd_irx, size_usbmass_bd_irx, 0, NULL, NULL);
     MARK(0, 0, 255);
-    SifExecModuleBuffer(&mx4sio_bd_irx, size_mx4sio_bd_irx, 0, NULL, NULL);
-    MARK(255, 255, 0);
     ds4_module_id = SifExecModuleBuffer(&ds34usb_irx, size_ds34usb_irx, 0, NULL, &ds4_module_res);
     for (i = 0; i < 3; i++) { // Taken from ulaunchelf
         sometime = 0x01000000;
@@ -181,9 +179,15 @@ void InitPS2()
 
     MARK(255, 255, 255);
     mtapInit();
+    MARK(0, 255, 0);
     padInit(0);
+    MARK(0, 0, 255);
     mtapPortOpen(0);
+    MARK(255, 0, 255);
     DS4_Init();
+    MARK(0, 255, 255);
+    /* TEST: MX4SIO is loaded only after the pads are running */
+    SifExecModuleBuffer(&mx4sio_bd_irx, size_mx4sio_bd_irx, 0, NULL, NULL);
     MARK(255, 128, 0);
 }
 
