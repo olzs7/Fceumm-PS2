@@ -71,6 +71,8 @@ extern unsigned char bdmfs_fatfs_irx;
 extern unsigned int size_bdmfs_fatfs_irx;
 extern unsigned char usbmass_bd_irx;
 extern unsigned int size_usbmass_bd_irx;
+extern unsigned char mx4sio_bd_irx;
+extern unsigned int size_mx4sio_bd_irx;
 #ifdef CDSUPPORT
 extern unsigned char cdvd_irx;
 extern unsigned int size_cdvd_irx;
@@ -171,6 +173,8 @@ void InitPS2()
     padInit(0);
     mtapPortOpen(0);
     DS4_Init();
+    /* MX4SIO shares the pad and card port: loaded after they are running */
+    SifExecModuleBuffer(&mx4sio_bd_irx, size_mx4sio_bd_irx, 0, NULL, NULL);
 }
 
 void init_custom_screen()
