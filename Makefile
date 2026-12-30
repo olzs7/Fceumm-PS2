@@ -58,7 +58,7 @@ FCEU_DIR := ./src
 DRIVER_OBJS += iomanX_irx.o fileXio_irx.o ps2dev9_irx.o \
     ps2atad_irx.o ps2hdd_irx.o ps2fs_irx.o \
     poweroff_irx.o freesd_irx.o audsrv_irx.o usbd_irx.o \
-    usbhdfsd_irx.o SMSUTILS_irx.o ds34usb_irx.o
+    bdm_irx.o bdmfs_fatfs_irx.o usbmass_bd_irx.o SMSUTILS_irx.o ds34usb_irx.o
 ifeq ($(CDSUPPORT),1)	
 	DRIVER_OBJS  += cdvd_irx.o
 endif
@@ -132,10 +132,16 @@ $(PS2_DIR)/irx/poweroff_irx.c:
 	bin2c $(IRX_DIR)/poweroff.irx $(PS2_DIR)/irx/poweroff_irx.c poweroff_irx
 
 $(PS2_DIR)/irx/usbd_irx.c:
-	bin2c $(IRX_DIR)/usbd.irx $(PS2_DIR)/irx/usbd_irx.c usbd_irx
+	bin2c ./usbd.irx $(PS2_DIR)/irx/usbd_irx.c usbd_irx
 
-$(PS2_DIR)/irx/usbhdfsd_irx.c:
-	bin2c ./usbhdfsd.irx $(PS2_DIR)/irx/usbhdfsd_irx.c usbhdfsd_irx
+$(PS2_DIR)/irx/bdm_irx.c:
+	bin2c ./bdm.irx $(PS2_DIR)/irx/bdm_irx.c bdm_irx
+
+$(PS2_DIR)/irx/bdmfs_fatfs_irx.c:
+	bin2c ./bdmfs_fatfs.irx $(PS2_DIR)/irx/bdmfs_fatfs_irx.c bdmfs_fatfs_irx
+
+$(PS2_DIR)/irx/usbmass_bd_irx.c:
+	bin2c ./usbmass_bd.irx $(PS2_DIR)/irx/usbmass_bd_irx.c usbmass_bd_irx
 
 # DualShock 4 USB driver (IOP module)
 $(PS2_DIR)/irx/ds34usb_irx.c: $(PS2_DIR)/ds34usb.iopc
