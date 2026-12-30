@@ -109,40 +109,38 @@ static void out_done(int result, int count, void *arg)
 
 static void send_output(u8 rumble)
 {
-    if ((is_ds3 ? ctrl_pipe : out_pipe) < 0 || out_busy)
+    u16 value, length;
+
+    if (ctrl_pipe < 0 || out_busy)
         return;
 
     memset(out_buf, 0, sizeof(out_buf));
     if (is_ds3) {
-        /* the DS3 takes its output report over the control pipe */
         memcpy(out_buf, ds3_output, sizeof(ds3_output));
         out_buf[1] = 0xFE;                 /* small motor time */
         out_buf[2] = rumble ? 0x01 : 0x00; /* small motor */
         out_buf[3] = 0xFE;                 /* big motor time */
         out_buf[4] = rumble ? 0x60 : 0x00; /* big motor */
         out_buf[9] = 0x02;                 /* LED 1 */
-
-        out_busy = 1;
-        if (sceUsbdControlTransfer(ctrl_pipe, 0x21, 0x09, 0x0201, hid_iface, sizeof(ds3_output), out_buf, out_done, NULL) != USB_RC_OK)
-            out_busy = 0;
-        else
-            rumble_on = rumble;
-        return;
+        value = 0x0201;
+        length = sizeof(ds3_output);
+    } else {
+        /* no interrupt OUT pipe for the DS4: with it in use, saving to a
+           USB drive hung, while the DS3 (control pipe only) saved fine */
+        out_buf[0] = 0x05;
+        out_buf[1] = 0xFF;
+        out_buf[4] = rumble ? 0xFF : 0x00; /* small motor */
+        out_buf[5] = rumble ? 0x40 : 0x00; /* big motor */
+        out_buf[8] = 0x40;                 /* blue light */
+        value = 0x0205;
+        length = 32;
     }
-    out_buf[0] = 0x05;
-    out_buf[1] = 0xFF;
-    out_buf[4] = rumble ? 0xFF : 0x00; /* small motor */
-    out_buf[5] = rumble ? 0x40 : 0x00; /* big motor */
-    out_buf[8] = 0x40;                 /* blue light */
 
     out_busy = 1;
-    {
-        int rc = sceUsbdInterruptTransfer(out_pipe, out_buf, 32, out_done, NULL);
-        if (rc != USB_RC_OK)
-            out_busy = 0;
-        else
-            rumble_on = rumble;
-    }
+    if (sceUsbdControlTransfer(ctrl_pipe, 0x21, 0x09, value, hid_iface, length, out_buf, out_done, NULL) != USB_RC_OK)
+        out_busy = 0;
+    else
+        rumble_on = rumble;
 }
 
 static void in_done(int result, int count, void *arg);
@@ -382,12 +380,12 @@ static int ds4_connect(int devId)
                 diag[8] = ep->bEndpointAddress;
                 hid_iface = iface;
             }
-            if ((ep->bEndpointAddress & USB_ENDPOINT_DIR_MASK) == USB_DIR_OUT && out_pipe < 0)
+            if ((ep->bEndpointAddress & USB_ENDPOINT_DIR_MASK) == USB_DIR_OUT && out_pipe < 0 && is_ds3)
             {
                 out_pipe = sceUsbdOpenPipeAligned(devId, ep);
             }
         }
-        if (in_pipe >= 0 && out_pipe >= 0)
+        if (in_pipe >= 0 && (out_pipe >= 0 || !is_ds3))
             break;
         ep = (UsbEndpointDescriptor *)((u8 *)ep + ep->bLength);
     }
