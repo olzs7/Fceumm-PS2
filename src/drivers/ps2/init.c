@@ -65,8 +65,14 @@ extern unsigned char ps2fs_irx;
 extern unsigned int size_ps2fs_irx;
 extern unsigned char usbd_irx;
 extern unsigned int size_usbd_irx;
-extern unsigned char usbhdfsd_irx;
-extern unsigned int size_usbhdfsd_irx;
+extern unsigned char bdm_irx;
+extern unsigned int size_bdm_irx;
+extern unsigned char bdmfs_fatfs_irx;
+extern unsigned int size_bdmfs_fatfs_irx;
+extern unsigned char usbmass_bd_irx;
+extern unsigned int size_usbmass_bd_irx;
+extern unsigned char mx4sio_bd_irx;
+extern unsigned int size_mx4sio_bd_irx;
 #ifdef CDSUPPORT
 extern unsigned char cdvd_irx;
 extern unsigned int size_cdvd_irx;
@@ -136,7 +142,10 @@ void InitPS2()
 #endif
     SifExecModuleBuffer(&SMSUTILS_irx, size_SMSUTILS_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&usbd_irx, size_usbd_irx, 0, NULL, NULL);
-    SifExecModuleBuffer(&usbhdfsd_irx, size_usbhdfsd_irx, 0, NULL, NULL);
+    SifExecModuleBuffer(&bdm_irx, size_bdm_irx, 0, NULL, NULL);
+    SifExecModuleBuffer(&bdmfs_fatfs_irx, size_bdmfs_fatfs_irx, 0, NULL, NULL);
+    SifExecModuleBuffer(&usbmass_bd_irx, size_usbmass_bd_irx, 0, NULL, NULL);
+    SifExecModuleBuffer(&mx4sio_bd_irx, size_mx4sio_bd_irx, 0, NULL, NULL);
     ds4_module_id = SifExecModuleBuffer(&ds34usb_irx, size_ds34usb_irx, 0, NULL, &ds4_module_res);
     for (i = 0; i < 3; i++) { // Taken from ulaunchelf
         sometime = 0x01000000;
