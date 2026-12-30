@@ -132,7 +132,7 @@ $(PS2_DIR)/irx/poweroff_irx.c:
 	bin2c $(IRX_DIR)/poweroff.irx $(PS2_DIR)/irx/poweroff_irx.c poweroff_irx
 
 $(PS2_DIR)/irx/usbd_irx.c:
-	bin2c $(IRX_DIR)/usbd.irx $(PS2_DIR)/irx/usbd_irx.c usbd_irx
+	bin2c ./usbd.irx $(PS2_DIR)/irx/usbd_irx.c usbd_irx
 
 $(PS2_DIR)/irx/usbhdfsd_irx.c:
 	bin2c ./usbhdfsd.irx $(PS2_DIR)/irx/usbhdfsd_irx.c usbhdfsd_irx
