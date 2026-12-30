@@ -25,7 +25,7 @@ static int actuators[4] = { 0 };
 static int rumble_timer[4] = { 0 };
 static int pad_restore[4] = { 0 };
 static int pad_connected[4] = { 0 };
-static int ds4_was_connected = 0;
+static int ds4_was_connected[2] = {0, 0};
 static char rumbleAlign[6] = { 0, 1, 0xff, 0xff, 0xff, 0xff };
 
 u8 exitgame = 0;
@@ -216,13 +216,13 @@ static unsigned char Get_PS2Input(int mport)
     // PS2 pad and, for player 1, the DualShock 4 on USB
     ret[mport] = ReadPads(port, slot, &buttons[mport]);
 
-    if (mport == 0) {
-        if (ds4_was_connected && !DS4_Connected()) {
-            ds4_was_connected = 0;
+    if (mport < 2) {
+        if (ds4_was_connected[mport] && !DS4_Connected(mport)) {
+            ds4_was_connected[mport] = 0;
             Ingame_Menu();
             return 0;
         }
-        ds4_was_connected = DS4_Connected();
+        ds4_was_connected[mport] = DS4_Connected(mport);
     }
 
     if (ret[mport] == 0) {
@@ -345,8 +345,8 @@ static unsigned char Get_PS2Input(int mport)
                 rumble_timer[mport]--;
             }
 
-            if (mport == 0) {
-                ds4_rumble = on;
+            if (mport < 2) {
+                ds4_rumble[mport] = on;
             }
 
             if (ps2_ready && actuators[mport] != 0) {

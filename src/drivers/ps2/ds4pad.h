@@ -3,8 +3,8 @@
 
 #include <libpad.h>
 
-/* rumble wanted for the DualShock 4, sent with the next read */
-extern int ds4_rumble;
+/* rumble wanted for each USB pad (player 1, 2), sent with the next read */
+extern int ds4_rumble[2];
 
 void DS4_Init(void);
 
@@ -18,19 +18,16 @@ int DS4_Plugged(void);
 void SaveGuard_Begin(void);
 void SaveGuard_End(void);
 
-/* diagnostic line shown as the title of the in-game menu */
-char *DS4_StatusText(void);
-char *DS4_StatusText2(void);
 extern int ds4_module_id;
 extern int ds4_module_res;
 
 /*
- * Like padRead(), but player 1 also gets the DualShock 4 on USB.
+ * Like padRead(), but players 1 and 2 also get a pad on USB.
  * Returns non zero when "buttons" holds usable data.
  */
 int ReadPads(int port, int slot, struct padButtonStatus *buttons);
 
-/* non zero if a DualShock 4 answered the last read */
-int DS4_Connected(void);
+/* non zero if the USB pad of this player (0 or 1) answered the last read */
+int DS4_Connected(int player);
 
 #endif

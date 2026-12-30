@@ -8,37 +8,15 @@
 
 #define DS4_RPC_ID 0x18E3D504
 
-int ds4_rumble = 0;
+int ds4_rumble[2] = {0, 0};
 
 static SifRpcClientData_t ds4_client;
 static u8 ds4_buf[64] __attribute__((aligned(64)));
+static u8 ds4_state[16]; /* last reply: 8 bytes per player */
 static int ds4_ready = 0;
-static int ds4_connected = 0;
 static int ds4_plugged = 0;
-static u8 ds4_diag[16];
-static char ds4_text[64];
 int ds4_module_id = 0;
 int ds4_module_res = -1;
-
-char *DS4_StatusText2(void)
-{
-    static char text[64];
-
-    sprintf(text, "I%02X R%d C%d  O%02X R%d C%d  ID%d",
-            ds4_diag[8], (ds4_diag[10] << 8) | ds4_diag[11], ds4_diag[12],
-            ds4_diag[9], (ds4_diag[13] << 8) | ds4_diag[14], ds4_diag[15],
-            ds4_diag[7]);
-    return text;
-}
-
-char *DS4_StatusText(void)
-{
-    sprintf(ds4_text, "L%d,%d B%d N%d %02X%02X:%02X%02X S%d E%d",
-            ds4_module_id, ds4_module_res, ds4_ready, ds4_diag[0],
-            ds4_diag[1], ds4_diag[2], ds4_diag[3], ds4_diag[4],
-            ds4_diag[5], ds4_diag[6]);
-    return ds4_text;
-}
 
 void DS4_Init(void)
 {
@@ -66,9 +44,9 @@ int DS4_Plugged(void)
     return ds4_plugged;
 }
 
-int DS4_Connected(void)
+int DS4_Connected(int player)
 {
-    return ds4_connected;
+    return ds4_state[player * 8] != 0;
 }
 
 /* converts a DS4 state to the PS2 pad bits (1 = pressed) */
@@ -103,32 +81,44 @@ static u16 ds4_buttons(const u8 *s)
     return b;
 }
 
+/* asks the driver for both pads; done once a frame, when player 1 is read */
+static void ds4_update(void)
+{
+    int i;
+
+    ds4_buf[0] = ds4_rumble[0] ? 1 : 0;
+    ds4_buf[1] = ds4_rumble[1] ? 1 : 0;
+    ds4_rumble[0] = ds4_rumble[1] = 0;
+
+    if (SifCallRpc(&ds4_client, 1, 0, ds4_buf, 2, ds4_buf, 16, NULL, NULL) < 0) {
+        ds4_state[0] = ds4_state[8] = 0;
+        return;
+    }
+    for (i = 0; i < 16; i++)
+        ds4_state[i] = ds4_buf[i];
+    ds4_plugged = ds4_state[6];
+}
+
 int ReadPads(int port, int slot, struct padButtonStatus *buttons)
 {
     int state, ps2 = 0;
+    /* port 0 and 1, or the slots of a multitap on port 0 */
+    int player = port + slot;
+    const u8 *s;
 
     state = padGetState(port, slot);
     if (state == PAD_STATE_STABLE || state == PAD_STATE_FINDCTP1)
         ps2 = padRead(port, slot, buttons);
 
-    if (port != 0 || slot != 0 || !ds4_ready)
+    if (player > 1 || !ds4_ready)
         return ps2;
 
-    ds4_buf[0] = ds4_rumble ? 1 : 0;
-    ds4_rumble = 0;
+    if (player == 0)
+        ds4_update();
 
-    ds4_connected = 0;
-    if (SifCallRpc(&ds4_client, 1, 0, ds4_buf, 1, ds4_buf, 24, NULL, NULL) < 0)
+    s = &ds4_state[player * 8];
+    if (!s[0])
         return ps2;
-    {
-        int i;
-        for (i = 0; i < 16; i++)
-            ds4_diag[i] = ds4_buf[8 + i];
-    }
-    ds4_plugged = ds4_buf[6];
-    if (!ds4_buf[0])
-        return ps2;
-    ds4_connected = 1;
 
     if (!ps2) {
         /* no PS2 pad: start from "nothing pressed", sticks centred */
@@ -138,14 +128,14 @@ int ReadPads(int port, int slot, struct padButtonStatus *buttons)
         buttons->rjoy_h = buttons->rjoy_v = 128;
     }
 
-    buttons->btns &= ~ds4_buttons(ds4_buf);
+    buttons->btns &= ~ds4_buttons(s);
 
-    /* left stick of the DS4, when it is moved or the PS2 pad has none */
+    /* left stick of the USB pad, when it is moved or the PS2 pad has none */
     if ((buttons->mode >> 4) != 0x07 ||
-        ds4_buf[4] < 64 || ds4_buf[4] > 192 || ds4_buf[5] < 64 || ds4_buf[5] > 192) {
+        s[4] < 64 || s[4] > 192 || s[5] < 64 || s[5] > 192) {
         buttons->mode = 0x73;
-        buttons->ljoy_h = ds4_buf[4];
-        buttons->ljoy_v = ds4_buf[5];
+        buttons->ljoy_h = s[4];
+        buttons->ljoy_v = s[5];
     }
 
     return 1;
