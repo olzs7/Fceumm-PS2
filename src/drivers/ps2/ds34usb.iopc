@@ -92,13 +92,6 @@ static u8 ctrl_buf[64] __attribute__((aligned(64)));
    While there are no IN callbacks the report is asked for over the control
    pipe: [9] replies that worked, [13..14] last error of that request */
 
-/* endpoints and configuration, kept to bring the pad back after a pause */
-static UsbEndpointDescriptor *in_ep = NULL;
-static UsbEndpointDescriptor *out_ep = NULL;
-static u8 cfg_value = 1;
-static int paused = 0;
-static volatile int cfg_finished = 0;
-
 static void clear_state(void)
 {
     memset(state, 0, sizeof(state));
@@ -337,8 +330,6 @@ static void release(void)
     ctrl_pending = 0;
     rumble_on = 0;
     errors = 0;
-    paused = 0;
-    in_ep = out_ep = NULL;
     clear_state();
 }
 
@@ -389,14 +380,12 @@ static int ds4_connect(int devId)
             if ((ep->bEndpointAddress & USB_ENDPOINT_DIR_MASK) == USB_DIR_IN && in_pipe < 0)
             {
                 in_pipe = sceUsbdOpenPipeAligned(devId, ep);
-                in_ep = ep;
                 diag[8] = ep->bEndpointAddress;
                 hid_iface = iface;
             }
             if ((ep->bEndpointAddress & USB_ENDPOINT_DIR_MASK) == USB_DIR_OUT && out_pipe < 0)
             {
                 out_pipe = sceUsbdOpenPipeAligned(devId, ep);
-                out_ep = ep;
             }
         }
         if (in_pipe >= 0 && out_pipe >= 0)
@@ -410,8 +399,7 @@ static int ds4_connect(int devId)
     }
 
     diag[5] = 2;
-    cfg_value = config->bConfigurationValue;
-    sceUsbdSetConfiguration(ctrl_pipe, cfg_value, config_done, NULL);
+    sceUsbdSetConfiguration(ctrl_pipe, config->bConfigurationValue, config_done, NULL);
     return 0;
 }
 
@@ -428,71 +416,25 @@ static int rpc_buf[16] __attribute__((aligned(16)));
 static SifRpcDataQueue_t rpc_queue __attribute__((aligned(16)));
 static SifRpcServerData_t rpc_server __attribute__((aligned(16)));
 
-static void cfg_callback(int result, int count, void *arg)
-{
-    cfg_finished = 1;
-}
+/* Saving to a USB drive hangs while a DualShock 4 is being read, and works
+   once the reads have stopped for a while. So before a file is used no more
+   reads are queued and the bus is left quiet. The pad stays configured. */
+#define QUIET_MS 2000
 
-/* waits a limited time (ms): the emulator must never hang here */
-static void set_configuration(u8 value)
-{
-    int i;
+static int paused = 0;
 
-    cfg_finished = 0;
-    if (sceUsbdSetConfiguration(ctrl_pipe, value, cfg_callback, NULL) != USB_RC_OK)
-        return;
-    for (i = 0; i < 500 && !cfg_finished; i++)
-        DelayThread(1000);
-}
-
-/* A DualShock 4 in use stops saving to a USB drive; one which is plugged in
-   but not configured does not. So it is unconfigured while a file is used.
-   "state" is left alone, so the emulator does not see the pad unplugged. */
 static void pause_pad(void)
 {
     int i;
 
-    if (dev_id < 0 || is_ds3 || paused || diag[5] < 3)
+    if (dev_id < 0 || is_ds3)
         return;
     paused = 1;
-    diag[5] = 2; /* stops the reads in the RPC handler */
 
     for (i = 0; i < 200 && (in_pending || out_busy || ctrl_pending); i++)
         DelayThread(1000);
 
-    set_configuration(0);
-    if (dev_id < 0)
-        return;
-
-    if (in_pipe >= 0)
-        sceUsbdClosePipe(in_pipe);
-    if (out_pipe >= 0)
-        sceUsbdClosePipe(out_pipe);
-    in_pipe = out_pipe = -1;
-    in_pending = 0;
-    out_busy = 0;
-    ctrl_pending = 0;
-    rumble_on = 0;
-    DelayThread(100 * 1000);
-}
-
-static void resume_pad(void)
-{
-    if (!paused)
-        return;
-    paused = 0;
-    if (dev_id < 0 || in_ep == NULL)
-        return;
-
-    set_configuration(cfg_value);
-    if (dev_id < 0)
-        return;
-
-    in_pipe = sceUsbdOpenPipeAligned(dev_id, in_ep);
-    if (out_ep != NULL)
-        out_pipe = sceUsbdOpenPipeAligned(dev_id, out_ep);
-    errors = 0;
-    config_done(USB_RC_OK, 0, NULL);
+    DelayThread(QUIET_MS * 1000);
 }
 
 static void *rpc_handler(int cmd, void *data, int size)
@@ -503,7 +445,7 @@ static void *rpc_handler(int cmd, void *data, int size)
         if (cmd == 2)
             pause_pad();
         else
-            resume_pad();
+            paused = 0;
         return data;
     }
 
