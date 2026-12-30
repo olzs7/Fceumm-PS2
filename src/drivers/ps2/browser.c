@@ -241,8 +241,13 @@ static int add_mass_entries(entries *FileEntry, int n)
     mass_kind("mass0:/", FileEntry[2].displayname, "mass:");
 
     if (mass_kind("mass1:/", FileEntry[n].displayname, "mass1:")) {
-        strcpy(FileEntry[n].filename, "mass1:/");
-        FileEntry[n].dircheck = 1;
+        entries second = FileEntry[n];
+
+        strcpy(second.filename, "mass1:/");
+        second.dircheck = 1;
+        /* right after mass: (entry 2) */
+        memmove(&FileEntry[4], &FileEntry[3], (n - 3) * sizeof(entries));
+        FileEntry[3] = second;
         n++;
     }
     return n;
