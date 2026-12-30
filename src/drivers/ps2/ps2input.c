@@ -22,6 +22,9 @@ static int rapid_b[4] = { 0 };
 static char actAlign[4][6];
 static int actuators[4] = { 0 };
 static int rumble_timer[4] = { 0 };
+static int pad_restore[4] = { 0 };
+static int pad_connected[4] = { 0 };
+static char rumbleAlign[6] = { 0, 1, 0xff, 0xff, 0xff, 0xff };
 
 u8 exitgame = 0;
 u8 fdsswap = 0;
@@ -176,15 +179,34 @@ static unsigned char Get_PS2Input(int mport)
     else
         port = mport; // Using first and second gamepad, slot = 0
 
-    // Check to see if pads are disconnected
+    // Never wait here: a loop would freeze the game while the pad is unplugged
     ret[mport] = padGetState(port, slot);
-    while ((ret[mport] != PAD_STATE_STABLE) && (ret[mport] != PAD_STATE_FINDCTP1)) {
-        if (ret[mport] == PAD_STATE_DISCONN) {
-            printf("Pad(%d, %d) is disconnected\n", port, slot);
+    if ((ret[mport] != PAD_STATE_STABLE) && (ret[mport] != PAD_STATE_FINDCTP1)) {
+        old_pad[mport] = 0;
+        rumble_timer[mport] = 0;
+        // Unplugged during the game: open the in-game menu once, so the game pauses.
+        // An empty port that never had a pad is ignored.
+        if (ret[mport] == PAD_STATE_DISCONN && pad_connected[mport]) {
+            pad_connected[mport] = 0;
+            pad_restore[mport] = 1;
+            Ingame_Menu();
         }
-        ret[mport] = padGetState(port, slot);
-        if (port == 1)
-            break;
+        return 0; // no input this frame
+    }
+    pad_connected[mport] = 1;
+
+    // Pad was plugged back in: restore DualShock mode and rumble, one step per call
+    if (pad_restore[mport] == 1) {
+        padSetMainMode(port, slot, PAD_MMODE_DUALSHOCK, PAD_MMODE_UNLOCK);
+        pad_restore[mport] = 2;
+        return 0;
+    }
+    if (pad_restore[mport] == 2) {
+        if (actuators[mport] != 0) {
+            padSetActAlign(port, slot, rumbleAlign);
+        }
+        pad_restore[mport] = 0;
+        return 0;
     }
 
     ret[mport] = padRead(port, slot, &buttons[mport]); // port, slot, buttons
