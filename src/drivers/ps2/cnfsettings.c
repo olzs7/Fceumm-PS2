@@ -147,6 +147,7 @@ void SaveGuard_Begin(void)
 
     if (!DS4_Plugged() || strncmp(Settings.savepath, "mass", 4))
         return;
+    return; /* TEST: guard off for USB too */
     if (savepath_on_mx4sio())
         return;
     fioMkdir("mc0:FCEUMM");
