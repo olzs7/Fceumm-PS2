@@ -67,7 +67,11 @@ static u8 state[8];
 
 /* diagnostics: [0] devices offered, [1..2] vendor, [3..4] product,
    [5] stage, [6] last USB error, [7] last report id */
-static u8 diag[8];
+static u8 diag[16];
+static int in_pending = 0;
+
+/* [8] IN endpoint, [9] OUT endpoint, [10..11] IN submit result,
+   [12] IN callbacks, [13..14] OUT submit result, [15] OUT callbacks */
 
 static void clear_state(void)
 {
@@ -79,6 +83,7 @@ static void clear_state(void)
 
 static void out_done(int result, int count, void *arg)
 {
+    diag[15]++;
     if (result != USB_RC_OK)
         diag[6] = result;
     out_busy = 0;
@@ -97,22 +102,39 @@ static void send_output(u8 rumble)
     out_buf[8] = 0x40;                 /* blue light */
 
     out_busy = 1;
-    if (sceUsbdInterruptTransfer(out_pipe, out_buf, sizeof(out_buf), out_done, NULL) != USB_RC_OK)
-        out_busy = 0;
-    else
-        rumble_on = rumble;
+    {
+        int rc = sceUsbdInterruptTransfer(out_pipe, out_buf, sizeof(out_buf), out_done, NULL);
+        diag[13] = rc >> 8;
+        diag[14] = rc & 0xFF;
+        if (rc != USB_RC_OK)
+            out_busy = 0;
+        else
+            rumble_on = rumble;
+    }
 }
 
 static void in_done(int result, int count, void *arg);
 
 static void read_next(void)
 {
-    if (in_pipe >= 0)
-        sceUsbdInterruptTransfer(in_pipe, in_buf, sizeof(in_buf), in_done, NULL);
+    int rc;
+
+    if (in_pipe < 0 || in_pending)
+        return;
+
+    in_pending = 1;
+    rc = sceUsbdInterruptTransfer(in_pipe, in_buf, sizeof(in_buf), in_done, NULL);
+    diag[10] = rc >> 8;
+    diag[11] = rc & 0xFF;
+    if (rc != USB_RC_OK)
+        in_pending = 0;
 }
 
 static void in_done(int result, int count, void *arg)
 {
+    in_pending = 0;
+    diag[12]++;
+
     if (dev_id < 0)
         return;
 
@@ -156,6 +178,7 @@ static void release(void)
         sceUsbdClosePipe(ctrl_pipe);
     in_pipe = out_pipe = ctrl_pipe = -1;
     out_busy = 0;
+    in_pending = 0;
     rumble_on = 0;
     errors = 0;
     clear_state();
@@ -200,9 +223,15 @@ static int ds4_connect(int devId)
     for (count = 0; count < 24 && ep->bLength != 0; count++) {
         if (((u8 *)ep)[1] == USB_DT_ENDPOINT && ep->bmAttributes == USB_ENDPOINT_XFER_INT) {
             if ((ep->bEndpointAddress & USB_ENDPOINT_DIR_MASK) == USB_DIR_IN && in_pipe < 0)
+            {
                 in_pipe = sceUsbdOpenPipeAligned(devId, ep);
+                diag[8] = ep->bEndpointAddress;
+            }
             if ((ep->bEndpointAddress & USB_ENDPOINT_DIR_MASK) == USB_DIR_OUT && out_pipe < 0)
+            {
                 out_pipe = sceUsbdOpenPipeAligned(devId, ep);
+                diag[9] = ep->bEndpointAddress;
+            }
         }
         if (in_pipe >= 0 && out_pipe >= 0)
             break;
@@ -235,6 +264,14 @@ static SifRpcServerData_t rpc_server __attribute__((aligned(16)));
 static void *rpc_handler(int cmd, void *data, int size)
 {
     u8 rumble = *(u8 *)data;
+
+    /* a transfer that could not be queued is tried again */
+    if (dev_id >= 0 && diag[5] >= 3) {
+        if (!in_pending)
+            read_next();
+        if (diag[15] == 0 && !out_busy)
+            send_output(0);
+    }
 
     if (state[0] && rumble != rumble_on)
         send_output(rumble);

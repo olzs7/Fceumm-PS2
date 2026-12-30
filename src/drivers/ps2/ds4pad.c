@@ -14,10 +14,21 @@ static SifRpcClientData_t ds4_client;
 static u8 ds4_buf[64] __attribute__((aligned(64)));
 static int ds4_ready = 0;
 static int ds4_connected = 0;
-static u8 ds4_diag[8];
-static char ds4_text[48];
+static u8 ds4_diag[16];
+static char ds4_text[64];
 int ds4_module_id = 0;
 int ds4_module_res = -1;
+
+char *DS4_StatusText2(void)
+{
+    static char text[64];
+
+    sprintf(text, "I%02X R%d C%d  O%02X R%d C%d  ID%d",
+            ds4_diag[8], (ds4_diag[10] << 8) | ds4_diag[11], ds4_diag[12],
+            ds4_diag[9], (ds4_diag[13] << 8) | ds4_diag[14], ds4_diag[15],
+            ds4_diag[7]);
+    return text;
+}
 
 char *DS4_StatusText(void)
 {
@@ -101,11 +112,11 @@ int ReadPads(int port, int slot, struct padButtonStatus *buttons)
     ds4_rumble = 0;
 
     ds4_connected = 0;
-    if (SifCallRpc(&ds4_client, 1, 0, ds4_buf, 1, ds4_buf, 16, NULL, NULL) < 0)
+    if (SifCallRpc(&ds4_client, 1, 0, ds4_buf, 1, ds4_buf, 24, NULL, NULL) < 0)
         return ps2;
     {
         int i;
-        for (i = 0; i < 8; i++)
+        for (i = 0; i < 16; i++)
             ds4_diag[i] = ds4_buf[8 + i];
     }
     if (!ds4_buf[0])
