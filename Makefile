@@ -58,7 +58,7 @@ FCEU_DIR := ./src
 DRIVER_OBJS += iomanX_irx.o fileXio_irx.o ps2dev9_irx.o \
     ps2atad_irx.o ps2hdd_irx.o ps2fs_irx.o \
     poweroff_irx.o freesd_irx.o audsrv_irx.o usbd_irx.o \
-    bdm_irx.o bdmfs_fatfs_irx.o usbmass_bd_irx.o mx4sio_bd_irx.o SMSUTILS_irx.o ds34usb_irx.o
+    bdm_irx.o bdmfs_fatfs_irx.o usbmass_bd_irx.o mx4sio_bd_irx.o usbhdfsd_irx.o SMSUTILS_irx.o ds34usb_irx.o
 ifeq ($(CDSUPPORT),1)	
 	DRIVER_OBJS  += cdvd_irx.o
 endif
@@ -133,6 +133,9 @@ $(PS2_DIR)/irx/poweroff_irx.c:
 
 $(PS2_DIR)/irx/usbd_irx.c:
 	bin2c $(IRX_DIR)/usbd.irx $(PS2_DIR)/irx/usbd_irx.c usbd_irx
+
+$(PS2_DIR)/irx/usbhdfsd_irx.c:
+	bin2c ./usbhdfsd.irx $(PS2_DIR)/irx/usbhdfsd_irx.c usbhdfsd_irx
 
 # USB drives and MX4SIO (SD card in memory card slot 2) through ps2sdk block devices
 $(PS2_DIR)/irx/bdm_irx.c:
