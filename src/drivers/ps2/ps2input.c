@@ -241,10 +241,14 @@ static unsigned char Get_PS2Input(int mport)
             Ingame_Menu();
         }
         if (new_pad[mport] == Settings.PlayerInput[mport][1]) {
+            DS4_Pause();
             FCEUI_SaveState(NULL);
+            DS4_Resume();
         }
         if (new_pad[mport] == Settings.PlayerInput[mport][2]) {
+            DS4_Pause();
             FCEUI_LoadState(NULL);
+            DS4_Resume();
         }
         if (new_pad[mport] == Settings.PlayerInput[mport][3]) { // FDS_Disk_Swap
             if (GameInfo->type == GIT_FDS) {

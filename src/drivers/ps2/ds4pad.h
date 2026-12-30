@@ -8,6 +8,10 @@ extern int ds4_rumble;
 
 void DS4_Init(void);
 
+/* call around file access: a DualShock 4 is switched off meanwhile */
+void DS4_Pause(void);
+void DS4_Resume(void);
+
 /* diagnostic line shown as the title of the in-game menu */
 char *DS4_StatusText(void);
 char *DS4_StatusText2(void);

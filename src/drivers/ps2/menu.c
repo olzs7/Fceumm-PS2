@@ -603,11 +603,15 @@ void Ingame_Menu()
                     option_changed = 1;
                     break;
                 case 1:
+                    DS4_Pause();
                     FCEUI_SaveState(NULL);
+                    DS4_Resume();
                     SetupNESGS();
                     return;
                 case 2:
+                    DS4_Pause();
                     FCEUI_LoadState(NULL);
+                    DS4_Resume();
                     SetupNESGS();
                     return;
                 case 3:

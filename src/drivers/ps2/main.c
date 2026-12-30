@@ -8,6 +8,7 @@
 #include "../../fceu-types.h"
 
 #include "ps2fceu.h"
+#include "ds4pad.h"
 extern char path[4096];
 extern vars Settings;
 extern skin FCEUSkin;
@@ -988,7 +989,9 @@ void FCEUD_Update(const uint8 *XBuf, const int32 *tmpsnd, int32 ssize)
     OutputSound(tmpsnd, ssize);
 #endif
     if (Get_NESInput()) {
+        DS4_Pause();
         FCEUI_CloseGame();
+        DS4_Resume();
         CurGame = 0;
     }
 }

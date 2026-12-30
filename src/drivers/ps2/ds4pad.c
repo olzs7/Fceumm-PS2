@@ -60,6 +60,24 @@ void DS4_Init(void)
     }
 }
 
+static void ds4_command(int number)
+{
+    if (!ds4_ready)
+        return;
+    ds4_buf[0] = 0;
+    SifCallRpc(&ds4_client, number, 0, ds4_buf, 1, ds4_buf, 24, NULL, NULL);
+}
+
+void DS4_Pause(void)
+{
+    ds4_command(2);
+}
+
+void DS4_Resume(void)
+{
+    ds4_command(3);
+}
+
 int DS4_Connected(void)
 {
     return ds4_connected;

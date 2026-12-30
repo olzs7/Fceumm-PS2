@@ -5,6 +5,7 @@
 
 #include "ps2fceu.h"
 #include "../../driver.h"
+#include "ds4pad.h"
 
 extern GSGLOBAL *gsGlobal;
 
@@ -409,6 +410,7 @@ void Save_Skin_CNF(char *CNF_path_p)
     // Note that the final argument above measures accumulated string size,
     // used for fioWrite below, so it's not one of the config variables.
 
+    DS4_Pause();
     fd = fioOpen(CNF_path_p, O_CREAT | O_WRONLY | O_TRUNC);
     if (fd >= 0) {
         if (CNF_size == fioWrite(fd, CNF_p, CNF_size))
@@ -416,6 +418,7 @@ void Save_Skin_CNF(char *CNF_path_p)
 
         fioClose(fd);
     }
+    DS4_Resume();
 
     free(CNF_p);
 }  // Ends Save_Skin_CNF
@@ -594,6 +597,7 @@ void Save_Global_CNF(char *CNF_path_p)
     // Note that the final argument above measures accumulated string size,
     // used for fioWrite below, so it's not one of the config variables.
 
+    DS4_Pause();
     fd = fioOpen(CNF_path_p, O_CREAT | O_WRONLY | O_TRUNC);
     if (fd >= 0) {
         if (CNF_size == fioWrite(fd, CNF_p, CNF_size))
@@ -601,6 +605,7 @@ void Save_Global_CNF(char *CNF_path_p)
 
         fioClose(fd);
     }
+    DS4_Resume();
     
     free(CNF_p);
 
