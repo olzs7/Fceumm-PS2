@@ -1,0 +1,20 @@
+#ifndef DS4PAD_H
+#define DS4PAD_H
+
+#include <libpad.h>
+
+/* rumble wanted for the DualShock 4, sent with the next read */
+extern int ds4_rumble;
+
+void DS4_Init(void);
+
+/*
+ * Like padRead(), but player 1 also gets the DualShock 4 on USB.
+ * Returns non zero when "buttons" holds usable data.
+ */
+int ReadPads(int port, int slot, struct padButtonStatus *buttons);
+
+/* non zero if a DualShock 4 answered the last read */
+int DS4_Connected(void);
+
+#endif

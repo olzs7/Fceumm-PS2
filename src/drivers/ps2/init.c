@@ -25,7 +25,11 @@
 #endif
 
 #include "ps2fceu.h"
+#include "ds4pad.h"
 extern vars Settings;
+
+extern unsigned char ds34usb_irx;
+extern unsigned int size_ds34usb_irx;
 
 // Input
 #define NEW_PADMAN
@@ -133,6 +137,7 @@ void InitPS2()
     SifExecModuleBuffer(&SMSUTILS_irx, size_SMSUTILS_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&usbd_irx, size_usbd_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&usbhdfsd_irx, size_usbhdfsd_irx, 0, NULL, NULL);
+    SifExecModuleBuffer(&ds34usb_irx, size_ds34usb_irx, 0, NULL, NULL);
     for (i = 0; i < 3; i++) { // Taken from ulaunchelf
         sometime = 0x01000000;
         while (sometime--) asm("nop\nnop\nnop\nnop");
@@ -159,6 +164,7 @@ void InitPS2()
     mtapInit();
     padInit(0);
     mtapPortOpen(0);
+    DS4_Init();
 }
 
 void init_custom_screen()

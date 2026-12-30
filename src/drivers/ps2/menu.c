@@ -15,6 +15,7 @@
 
 #include "../../driver.h"
 #include "ps2fceu.h"
+#include "ds4pad.h"
 
 // Settings
 extern vars Settings;
@@ -157,7 +158,7 @@ static int menu_input(int port, int center_screen)
         }
         ret[port] = padGetState(0, slot);
     }
-    ret[port] = padRead(0, slot, &buttons[port]); // port, slot, buttons
+    ret[port] = ReadPads(0, slot, &buttons[port]); // port, slot, buttons
     if (ret[port] != 0) {
         paddata[port]= 0xffff ^ buttons[port].btns;
         new_pad[port] = paddata[port] & ~old_pad[port]; // Buttons pressed AND NOT buttons previously pressed
@@ -692,7 +693,7 @@ static int menu_input_controls(int port, int is_changing_button, u32 *new_button
         }
         ret[port] = padGetState(0, slot);
     }
-    ret[port] = padRead(0, slot, &buttons[port]); // port, slot, buttons
+    ret[port] = ReadPads(0, slot, &buttons[port]); // port, slot, buttons
     if (ret[port] != 0) {
         paddata[port]= 0xffff ^ buttons[port].btns;
         new_pad[port] = paddata[port] & ~old_pad[port]; // Buttons pressed AND NOT buttons previously pressed

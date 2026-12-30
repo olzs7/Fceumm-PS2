@@ -1,0 +1,254 @@
+/*
+ * Small DualShock 4 USB driver for the IOP.
+ * Based on the ds34usb module of Open PS2 Loader (AFL 3.0 licence).
+ * One controller, read continuously by USB callbacks; the EE only fetches
+ * the latest state, so nothing here ever blocks the emulator.
+ */
+#include "types.h"
+#include "irx.h"
+#include "loadcore.h"
+#include "stdio.h"
+#include "sifcmd.h"
+#include "sifrpc.h"
+#include "sysclib.h"
+#include "thbase.h"
+#include "usbd.h"
+#include "usbd_macro.h"
+
+IRX_ID("ds4usb", 1, 1);
+
+/* import tables */
+sifcmd_IMPORTS_start
+I_sceSifInitRpc
+I_sceSifSetRpcQueue
+I_sceSifRegisterRpc
+I_sceSifRpcLoop
+sifcmd_IMPORTS_end
+
+sysclib_IMPORTS_start
+I_memcpy
+I_memset
+sysclib_IMPORTS_end
+
+thbase_IMPORTS_start
+I_CreateThread
+I_StartThread
+I_GetThreadId
+thbase_IMPORTS_end
+
+usbd_IMPORTS_start
+I_sceUsbdRegisterLdd
+I_sceUsbdScanStaticDescriptor
+I_sceUsbdOpenPipe
+I_sceUsbdOpenPipeAligned
+I_sceUsbdClosePipe
+I_sceUsbdTransferPipe
+usbd_IMPORTS_end
+
+#define DS4_RPC_ID 0x18E3D504
+
+#define SONY_VID     0x054C
+#define DS4_PID      0x05C4
+#define DS4_PID_SLIM 0x09CC
+
+static int dev_id = -1;
+static int ctrl_pipe = -1;
+static int in_pipe = -1;
+static int out_pipe = -1;
+static int out_busy = 0;
+static int errors = 0;
+static u8 rumble_on = 0;
+
+static u8 in_buf[64] __attribute__((aligned(64)));
+static u8 out_buf[32] __attribute__((aligned(64)));
+
+/* [0] ready, [1..3] report bytes 5..7, [4..5] left stick */
+static u8 state[8];
+
+static void clear_state(void)
+{
+    memset(state, 0, sizeof(state));
+    state[1] = 0x08; /* d-pad released */
+    state[4] = 0x80;
+    state[5] = 0x80;
+}
+
+static void out_done(int result, int count, void *arg)
+{
+    out_busy = 0;
+}
+
+static void send_output(u8 rumble)
+{
+    if (out_pipe < 0 || out_busy)
+        return;
+
+    memset(out_buf, 0, sizeof(out_buf));
+    out_buf[0] = 0x05;
+    out_buf[1] = 0xFF;
+    out_buf[4] = rumble ? 0xFF : 0x00; /* small motor */
+    out_buf[5] = rumble ? 0x40 : 0x00; /* big motor */
+    out_buf[8] = 0x40;                 /* blue light */
+
+    out_busy = 1;
+    if (sceUsbdInterruptTransfer(out_pipe, out_buf, sizeof(out_buf), out_done, NULL) != USB_RC_OK)
+        out_busy = 0;
+    else
+        rumble_on = rumble;
+}
+
+static void in_done(int result, int count, void *arg);
+
+static void read_next(void)
+{
+    if (in_pipe >= 0)
+        sceUsbdInterruptTransfer(in_pipe, in_buf, sizeof(in_buf), in_done, NULL);
+}
+
+static void in_done(int result, int count, void *arg)
+{
+    if (dev_id < 0)
+        return;
+
+    if (result == USB_RC_OK) {
+        errors = 0;
+        if (in_buf[0] == 0x01) {
+            state[0] = 1;
+            state[1] = in_buf[5];
+            state[2] = in_buf[6];
+            state[3] = in_buf[7];
+            state[4] = in_buf[1];
+            state[5] = in_buf[2];
+        }
+    } else if (++errors > 16) {
+        clear_state();
+        return;
+    }
+
+    read_next();
+}
+
+static void config_done(int result, int count, void *arg)
+{
+    send_output(0);
+    read_next();
+}
+
+static void release(void)
+{
+    dev_id = -1;
+    if (in_pipe >= 0)
+        sceUsbdClosePipe(in_pipe);
+    if (out_pipe >= 0)
+        sceUsbdClosePipe(out_pipe);
+    if (ctrl_pipe >= 0)
+        sceUsbdClosePipe(ctrl_pipe);
+    in_pipe = out_pipe = ctrl_pipe = -1;
+    out_busy = 0;
+    rumble_on = 0;
+    errors = 0;
+    clear_state();
+}
+
+static int ds4_probe(int devId)
+{
+    UsbDeviceDescriptor *device;
+
+    device = (UsbDeviceDescriptor *)sceUsbdScanStaticDescriptor(devId, NULL, USB_DT_DEVICE);
+    if (device == NULL || dev_id >= 0)
+        return 0;
+
+    return device->idVendor == SONY_VID && (device->idProduct == DS4_PID || device->idProduct == DS4_PID_SLIM);
+}
+
+static int ds4_connect(int devId)
+{
+    UsbConfigDescriptor *config;
+    UsbEndpointDescriptor *ep;
+    int count;
+
+    config = (UsbConfigDescriptor *)sceUsbdScanStaticDescriptor(devId, NULL, USB_DT_CONFIG);
+    ep = (UsbEndpointDescriptor *)sceUsbdScanStaticDescriptor(devId, NULL, USB_DT_ENDPOINT);
+    if (config == NULL || ep == NULL)
+        return 1;
+
+    dev_id = devId;
+    ctrl_pipe = sceUsbdOpenPipe(devId, NULL);
+
+    /* the DS4 also has audio interfaces: walk until the interrupt endpoints */
+    for (count = 0; count < 24 && ep->bLength != 0; count++) {
+        if (((u8 *)ep)[1] == USB_DT_ENDPOINT && ep->bmAttributes == USB_ENDPOINT_XFER_INT) {
+            if ((ep->bEndpointAddress & USB_ENDPOINT_DIR_MASK) == USB_DIR_IN && in_pipe < 0)
+                in_pipe = sceUsbdOpenPipeAligned(devId, ep);
+            if ((ep->bEndpointAddress & USB_ENDPOINT_DIR_MASK) == USB_DIR_OUT && out_pipe < 0)
+                out_pipe = sceUsbdOpenPipeAligned(devId, ep);
+        }
+        if (in_pipe >= 0 && out_pipe >= 0)
+            break;
+        ep = (UsbEndpointDescriptor *)((u8 *)ep + ep->bLength);
+    }
+
+    if (ctrl_pipe < 0 || in_pipe < 0) {
+        release();
+        return 1;
+    }
+
+    sceUsbdSetConfiguration(ctrl_pipe, config->bConfigurationValue, config_done, NULL);
+    return 0;
+}
+
+static int ds4_disconnect(int devId)
+{
+    if (devId == dev_id)
+        release();
+    return 0;
+}
+
+static sceUsbdLddOps ds4_driver = {NULL, NULL, "ds4usb", ds4_probe, ds4_connect, ds4_disconnect};
+
+static int rpc_buf[16] __attribute__((aligned(16)));
+static SifRpcDataQueue_t rpc_queue __attribute__((aligned(16)));
+static SifRpcServerData_t rpc_server __attribute__((aligned(16)));
+
+static void *rpc_handler(int cmd, void *data, int size)
+{
+    u8 rumble = *(u8 *)data;
+
+    if (state[0] && rumble != rumble_on)
+        send_output(rumble);
+
+    memcpy(data, state, sizeof(state));
+    return data;
+}
+
+static void rpc_thread(void *arg)
+{
+    sceSifInitRpc(0);
+    sceSifSetRpcQueue(&rpc_queue, GetThreadId());
+    sceSifRegisterRpc(&rpc_server, DS4_RPC_ID, rpc_handler, rpc_buf, NULL, NULL, &rpc_queue);
+    sceSifRpcLoop(&rpc_queue);
+}
+
+int _start(int argc, char *argv[])
+{
+    iop_thread_t thread;
+    int id;
+
+    clear_state();
+
+    if (sceUsbdRegisterLdd(&ds4_driver) != USB_RC_OK)
+        return MODULE_NO_RESIDENT_END;
+
+    thread.attr = TH_C;
+    thread.thread = rpc_thread;
+    thread.priority = 40;
+    thread.stacksize = 0x800;
+    thread.option = 0;
+
+    id = CreateThread(&thread);
+    if (id <= 0)
+        return MODULE_NO_RESIDENT_END;
+
+    StartThread(id, NULL);
+    return MODULE_RESIDENT_END;
+}

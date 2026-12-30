@@ -17,6 +17,7 @@
 #endif
 
 #include "ps2fceu.h"
+#include "ds4pad.h"
 
 
 extern vars Settings;
@@ -100,7 +101,7 @@ int RomBrowserInput(int files_too, int inside_menu)
         }
         ret[0] = padGetState(0, slot);
     }
-    ret[0] = padRead(0, slot, &buttons[0]); // port, slot, buttons
+    ret[0] = ReadPads(0, slot, &buttons[0]); // port, slot, buttons
     if (ret[0] != 0) {
         paddata[0]= 0xffff ^ buttons[0].btns;
         new_pad[0] = paddata[0] & ~old_pad[0]; // Buttons pressed AND NOT buttons previously pressed
