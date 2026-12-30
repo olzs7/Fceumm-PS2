@@ -8,6 +8,16 @@ extern int ds4_rumble;
 
 void DS4_Init(void);
 
+/* non zero while a DualShock 4 is plugged in */
+int DS4_Plugged(void);
+
+/*
+ * Writing to a USB drive hangs while a DualShock 4 is in use, so between
+ * these two calls saves on "mass" go to the memory card instead.
+ */
+void SaveGuard_Begin(void);
+void SaveGuard_End(void);
+
 /* diagnostic line shown as the title of the in-game menu */
 char *DS4_StatusText(void);
 char *DS4_StatusText2(void);

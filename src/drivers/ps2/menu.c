@@ -603,11 +603,15 @@ void Ingame_Menu()
                     option_changed = 1;
                     break;
                 case 1:
+                    SaveGuard_Begin();
                     FCEUI_SaveState(NULL);
+                    SaveGuard_End();
                     SetupNESGS();
                     return;
                 case 2:
+                    SaveGuard_Begin();
                     FCEUI_LoadState(NULL);
+                    SaveGuard_End();
                     SetupNESGS();
                     return;
                 case 3:

@@ -8,6 +8,7 @@
 #include "../../fceu-types.h"
 
 #include "ps2fceu.h"
+#include "ds4pad.h"
 extern char path[4096];
 extern vars Settings;
 extern skin FCEUSkin;
@@ -785,7 +786,10 @@ static int PS2_LoadGame(char *path)
     FCEUGI *tmp;
 
 //    CloseGame();
-    if ((tmp = FCEUI_LoadGame(path))) {
+    SaveGuard_Begin();
+    tmp = FCEUI_LoadGame(path);
+    SaveGuard_End();
+    if (tmp) {
         printf("Loaded!\n");
         CurGame = tmp;
         return 1;
@@ -988,7 +992,9 @@ void FCEUD_Update(const uint8 *XBuf, const int32 *tmpsnd, int32 ssize)
     OutputSound(tmpsnd, ssize);
 #endif
     if (Get_NESInput()) {
+        SaveGuard_Begin();
         FCEUI_CloseGame();
+        SaveGuard_End();
         CurGame = 0;
     }
 }

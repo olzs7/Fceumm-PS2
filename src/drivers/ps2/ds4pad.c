@@ -14,6 +14,7 @@ static SifRpcClientData_t ds4_client;
 static u8 ds4_buf[64] __attribute__((aligned(64)));
 static int ds4_ready = 0;
 static int ds4_connected = 0;
+static int ds4_plugged = 0;
 static u8 ds4_diag[16];
 static char ds4_text[64];
 int ds4_module_id = 0;
@@ -58,6 +59,11 @@ void DS4_Init(void)
         nopdelay();
         nopdelay();
     }
+}
+
+int DS4_Plugged(void)
+{
+    return ds4_plugged;
 }
 
 int DS4_Connected(void)
@@ -119,6 +125,7 @@ int ReadPads(int port, int slot, struct padButtonStatus *buttons)
         for (i = 0; i < 16; i++)
             ds4_diag[i] = ds4_buf[8 + i];
     }
+    ds4_plugged = ds4_buf[6];
     if (!ds4_buf[0])
         return ps2;
     ds4_connected = 1;

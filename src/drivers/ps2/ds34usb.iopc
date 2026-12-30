@@ -433,6 +433,9 @@ static void *rpc_handler(int cmd, void *data, int size)
     if (state[0] && rumble != rumble_on)
         send_output(rumble);
 
+    /* tells the emulator that a DualShock 4 is plugged in */
+    state[6] = (dev_id >= 0 && !is_ds3) ? 1 : 0;
+
     memcpy(data, state, sizeof(state));
     memcpy((u8 *)data + sizeof(state), diag, sizeof(diag));
     return data;

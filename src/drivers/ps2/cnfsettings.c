@@ -2,9 +2,11 @@
 #include <string.h>
 #include <libpad.h>
 #include <fileXio_rpc.h>
+#include <fileio.h>
 
 #include "ps2fceu.h"
 #include "../../driver.h"
+#include "ds4pad.h"
 
 extern GSGLOBAL *gsGlobal;
 
@@ -118,6 +120,28 @@ static void apply_savepath(void)
     FCEUI_SetBaseDirectory(Settings.savepath);
     FCEUI_SetDirOverride(FCEUIOD_STATE, Settings.savepath);
     FCEUI_SetDirOverride(FCEUIOD_NV, Settings.savepath);
+}
+
+//---------------------------------------------------------------------------
+static int save_guard_on = 0;
+
+void SaveGuard_Begin(void)
+{
+    static char card_dir[] = "mc0:/FCEUMM";
+
+    if (!DS4_Plugged() || strncmp(Settings.savepath, "mass", 4))
+        return;
+    fioMkdir("mc0:FCEUMM");
+    FCEUI_SetSaveDirs(card_dir);
+    save_guard_on = 1;
+}
+
+void SaveGuard_End(void)
+{
+    if (!save_guard_on)
+        return;
+    save_guard_on = 0;
+    FCEUI_SetSaveDirs(Settings.savepath);
 }
 
 //---------------------------------------------------------------------------
