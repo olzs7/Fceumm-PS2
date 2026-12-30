@@ -91,10 +91,10 @@ static u8 ctrl_buf[64] __attribute__((aligned(64)));
    While there are no IN callbacks the report is asked for over the control
    pipe: [9] replies that worked, [13..14] last error of that request */
 
-/* TEST BUILD: how far a DualShock 4 is set up. It goes up by one each time
-   the pad is plugged in: 1 configure only, 2 + feature reports,
-   3 + output report, 4 everything (normal) */
+/* TEST BUILD: how many interrupt reads a DualShock 4 gets. The level goes up
+   each time it is plugged in: 1 600 reads, 2 7200 reads, 3 no limit */
 static int level = 0;
+static int reads = 0;
 
 static void clear_state(void)
 {
@@ -158,6 +158,12 @@ static void read_next(void)
 
     if (in_pipe < 0 || in_pending)
         return;
+
+    if (!is_ds3) {
+        if ((level == 1 && reads >= 600) || (level == 2 && reads >= 7200))
+            return;
+        reads++;
+    }
 
     in_pending = 1;
     rc = sceUsbdInterruptTransfer(in_pipe, in_buf, sizeof(in_buf), in_done, NULL);
@@ -264,12 +270,8 @@ static void in_done(int result, int count, void *arg)
 
 static void start_reading(void)
 {
-    if (!is_ds3 && level == 2)
-        return;
-    send_output(0);
-    if (!is_ds3 && level == 3)
-        return;
     diag[5] = 3;
+    send_output(0);
     read_next();
 }
 
@@ -317,9 +319,6 @@ static void config_done(int result, int count, void *arg)
         }
         return;
     }
-
-    if (level == 1)
-        return;
 
     get_report(3, 0x02, 37, calib_done);
     if (!ctrl_pending)
@@ -382,8 +381,9 @@ static int ds4_connect(int devId)
     dev_id = devId;
     is_ds3 = device->idProduct == DS3_PID;
     ctrl_pipe = sceUsbdOpenPipe(devId, NULL);
-    if (!is_ds3 && level < 4)
+    if (!is_ds3 && level < 3)
         level++;
+    reads = 0;
 
     /* the DS4 also has audio interfaces: walk until the interrupt endpoints */
     for (count = 0; count < 24 && ep->bLength != 0; count++) {
@@ -440,7 +440,7 @@ static void *rpc_handler(int cmd, void *data, int size)
         if (diag[15] == 0 && !out_busy)
             send_output(0);
         /* nothing from the interrupt pipe yet: ask for the report directly */
-        if (diag[12] == 0)
+        if (diag[12] == 0 && is_ds3)
             get_report(1, 0x01, sizeof(ctrl_buf), poll_done);
     }
 
