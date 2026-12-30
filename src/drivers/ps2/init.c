@@ -154,8 +154,11 @@ void InitPS2()
 
 #ifdef CDSUPPORT
     SifExecModuleBuffer(&cdvd_irx, size_cdvd_irx, 0, NULL, NULL);
+    MARK(255, 0, 0); /* red: disc driver loaded */
     cdInit(CDVD_INIT_INIT);
+    MARK(255, 255, 255); /* white: drive ready */
     CDVD_Init();
+    MARK(0, 255, 255); /* light blue: disc library ready */
 #endif
 
 #ifdef SOUND_ON
