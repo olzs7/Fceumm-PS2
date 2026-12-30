@@ -2471,7 +2471,8 @@ void RunLoaderElf(char *filename, char *party)
 	int i,ret;
 	char *argv[2];
 
-	if (!strncmp(filename, "mc", 2)) {
+	/* TEST: use the embedded loader for memory card paths too */
+	if (0 && !strncmp(filename, "mc", 2)) {
 		RunSdkLoader(filename);
 		return;
 	}
