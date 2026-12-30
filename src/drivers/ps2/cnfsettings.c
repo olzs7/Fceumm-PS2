@@ -132,6 +132,7 @@ void SaveGuard_Begin(void)
 
     if (!DS4_Plugged() || strncmp(Settings.savepath, "mass", 4))
         return;
+    return; /* TEST: guard off, save on mass with a DualShock 4 */
     fioMkdir("mc0:FCEUMM");
     FCEUI_SetSaveDirs(card_dir);
     save_guard_on = 1;
