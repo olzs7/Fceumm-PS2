@@ -602,6 +602,9 @@ static void SND_Init();
        void SND_SetNextSampleRate();
         int SND_GetCurrSampleRate();
 
+/* TEST BUILD: screen colour shows how far the start up got */
+#define MARK(r, g, b) (*(volatile unsigned long long *)0x120000E0 = (r) | ((g) << 8) | ((b) << 16))
+
 int main(int argc, char *argv[])
 {
     int ret, sometime;
@@ -614,8 +617,10 @@ int main(int argc, char *argv[])
     mpartitions[2][0] = 0;
 
     // Setup PS2 here
+    MARK(255, 0, 0); /* red: program started */
     InitPS2();
     setupPS2Pad();
+    MARK(255, 255, 255); /* white: controllers ready */
 
     // Init Settings
     strcpy(boot_path, argv[0]);
@@ -646,6 +651,7 @@ int main(int argc, char *argv[])
         while (sometime--) asm("nop\nnop\nnop\nnop");
     }
 
+    MARK(0, 255, 255); /* light blue: settings loaded */
     SetupGSKit();
 
     gsKit_init_screen(gsGlobal); // Initialize everything

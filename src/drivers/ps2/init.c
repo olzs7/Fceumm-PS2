@@ -45,6 +45,9 @@ extern unsigned int size_freepad_irx;
 // Video
 GSGLOBAL *gsGlobal;
 
+/* TEST BUILD: screen colour shows how far the start up got */
+#define MARK(r, g, b) (*(volatile unsigned long long *)0x120000E0 = (r) | ((g) << 8) | ((b) << 16))
+
 extern unsigned char poweroff_irx;
 extern unsigned int size_poweroff_irx;
 extern unsigned char iomanX_irx;
@@ -108,6 +111,7 @@ void InitPS2()
     while (!SifIopReset(NULL, 0)){};
     while (!SifIopSync()){};
     SifInitRpc(0);
+    MARK(0, 255, 0); /* green: IOP reset done */
 
     sbv_patch_enable_lmb();
 
@@ -144,7 +148,9 @@ void InitPS2()
     SifExecModuleBuffer(&ps2hdd_irx, size_ps2hdd_irx, sizeof(hddarg), hddarg, NULL);
     SifExecModuleBuffer(&ps2fs_irx, size_ps2fs_irx, sizeof(pfsarg), pfsarg, NULL);
 
+    MARK(0, 0, 255); /* blue: modules loaded */
     mcInit(MC_TYPE_XMC);
+    MARK(255, 255, 0); /* yellow: memory card ready */
 
 #ifdef CDSUPPORT
     SifExecModuleBuffer(&cdvd_irx, size_cdvd_irx, 0, NULL, NULL);
@@ -156,6 +162,7 @@ void InitPS2()
     audsrv_init();
 #endif
 
+    MARK(255, 0, 255); /* purple: disc and sound ready */
     mtapInit();
     padInit(0);
     mtapPortOpen(0);
