@@ -136,7 +136,6 @@ void InitPS2()
 #endif
     SifExecModuleBuffer(&SMSUTILS_irx, size_SMSUTILS_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&usbd_irx, size_usbd_irx, 0, NULL, NULL);
-    SifExecModuleBuffer(&usbhdfsd_irx, size_usbhdfsd_irx, 0, NULL, NULL);
     ds4_module_id = SifExecModuleBuffer(&ds34usb_irx, size_ds34usb_irx, 0, NULL, &ds4_module_res);
     for (i = 0; i < 3; i++) { // Taken from ulaunchelf
         sometime = 0x01000000;
