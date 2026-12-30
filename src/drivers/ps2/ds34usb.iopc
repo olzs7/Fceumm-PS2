@@ -1,8 +1,9 @@
 /*
  * Small DualShock 3 / DualShock 4 USB driver for the IOP.
  * Based on the ds34usb module of Open PS2 Loader (AFL 3.0 licence).
- * One controller, read continuously by USB callbacks; the EE only fetches
- * the latest state, so nothing here ever blocks the emulator.
+ * One controller. A read is queued each time the EE asks for the state, so
+ * the pad causes no USB traffic while the emulator is busy saving; nothing
+ * here ever blocks the emulator.
  */
 #include "types.h"
 #include "irx.h"
@@ -252,10 +253,8 @@ static void in_done(int result, int count, void *arg)
         parse_report(in_buf);
     } else if ((diag[6] = result), ++errors > 16) {
         clear_state();
-        return;
     }
-
-    read_next();
+    /* the next read is queued by the next request from the EE */
 }
 
 static void start_reading(void)
@@ -420,7 +419,7 @@ static void *rpc_handler(int cmd, void *data, int size)
 {
     u8 rumble = *(u8 *)data;
 
-    /* a transfer that could not be queued is tried again */
+    /* one read per request (also retries an output that could not be queued) */
     if (dev_id >= 0 && diag[5] >= 3) {
         if (!in_pending)
             read_next();
