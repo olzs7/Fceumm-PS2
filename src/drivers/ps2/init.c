@@ -65,14 +65,8 @@ extern unsigned char ps2fs_irx;
 extern unsigned int size_ps2fs_irx;
 extern unsigned char usbd_irx;
 extern unsigned int size_usbd_irx;
-extern unsigned char bdm_irx;
-extern unsigned int size_bdm_irx;
-extern unsigned char bdmfs_fatfs_irx;
-extern unsigned int size_bdmfs_fatfs_irx;
-extern unsigned char usbmass_bd_irx;
-extern unsigned int size_usbmass_bd_irx;
-extern unsigned char mx4sio_bd_irx;
-extern unsigned int size_mx4sio_bd_irx;
+extern unsigned char usbhdfsd_irx;
+extern unsigned int size_usbhdfsd_irx;
 #ifdef CDSUPPORT
 extern unsigned char cdvd_irx;
 extern unsigned int size_cdvd_irx;
@@ -106,9 +100,6 @@ void SetupGSKit()
     // 640x448, ntsc, tv
     // 640x512, pal, tv
 }
-
-/* TEST: screen colour shows how far start up got */
-#define MARK(r, g, b) (*(volatile unsigned long long *)0x120000E0 = (unsigned long long)(r) | ((unsigned long long)(g) << 8) | ((unsigned long long)(b) << 16))
 
 void InitPS2()
 {
@@ -145,6 +136,7 @@ void InitPS2()
 #endif
     SifExecModuleBuffer(&SMSUTILS_irx, size_SMSUTILS_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&usbd_irx, size_usbd_irx, 0, NULL, NULL);
+    SifExecModuleBuffer(&usbhdfsd_irx, size_usbhdfsd_irx, 0, NULL, NULL);
     ds4_module_id = SifExecModuleBuffer(&ds34usb_irx, size_ds34usb_irx, 0, NULL, &ds4_module_res);
     for (i = 0; i < 3; i++) { // Taken from ulaunchelf
         sometime = 0x01000000;
@@ -169,21 +161,10 @@ void InitPS2()
     audsrv_init();
 #endif
 
-    MARK(255, 255, 255);
     mtapInit();
     padInit(0);
     mtapPortOpen(0);
     DS4_Init();
-    MARK(0, 255, 255);
-    /* TEST: the storage drivers are loaded only after the pads are running */
-    SifExecModuleBuffer(&bdm_irx, size_bdm_irx, 0, NULL, NULL);
-    MARK(255, 0, 0);
-    SifExecModuleBuffer(&bdmfs_fatfs_irx, size_bdmfs_fatfs_irx, 0, NULL, NULL);
-    MARK(0, 255, 0);
-    SifExecModuleBuffer(&usbmass_bd_irx, size_usbmass_bd_irx, 0, NULL, NULL);
-    MARK(0, 0, 255);
-    SifExecModuleBuffer(&mx4sio_bd_irx, size_mx4sio_bd_irx, 0, NULL, NULL);
-    MARK(255, 255, 0);
 }
 
 void init_custom_screen()
