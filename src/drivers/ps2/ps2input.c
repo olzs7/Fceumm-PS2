@@ -11,6 +11,7 @@
 #include "../../fceu.h"
 
 #include "ps2fceu.h"
+#include "ds4pad.h"
 
 extern vars Settings;
 
@@ -22,6 +23,10 @@ static int rapid_b[4] = { 0 };
 static char actAlign[4][6];
 static int actuators[4] = { 0 };
 static int rumble_timer[4] = { 0 };
+static int pad_restore[4] = { 0 };
+static int pad_connected[4] = { 0 };
+static int ds4_was_connected[2] = {0, 0};
+static char rumbleAlign[6] = { 0, 1, 0xff, 0xff, 0xff, 0xff };
 
 u8 exitgame = 0;
 u8 fdsswap = 0;
@@ -176,18 +181,55 @@ static unsigned char Get_PS2Input(int mport)
     else
         port = mport; // Using first and second gamepad, slot = 0
 
-    // Check to see if pads are disconnected
+    // Never wait here: a loop would freeze the game while the pad is unplugged
     ret[mport] = padGetState(port, slot);
-    while ((ret[mport] != PAD_STATE_STABLE) && (ret[mport] != PAD_STATE_FINDCTP1)) {
-        if (ret[mport] == PAD_STATE_DISCONN) {
-            printf("Pad(%d, %d) is disconnected\n", port, slot);
-        }
-        ret[mport] = padGetState(port, slot);
-        if (port == 1)
-            break;
+    int ps2_ready = (ret[mport] == PAD_STATE_STABLE) || (ret[mport] == PAD_STATE_FINDCTP1);
+
+    // Unplugged during the game: open the in-game menu once, so the game pauses.
+    // An empty port that never had a pad is ignored.
+    if (ret[mport] == PAD_STATE_DISCONN && pad_connected[mport]) {
+        pad_connected[mport] = 0;
+        pad_restore[mport] = 1;
+        rumble_timer[mport] = 0;
+        Ingame_Menu();
+        return 0;
     }
 
-    ret[mport] = padRead(port, slot, &buttons[mport]); // port, slot, buttons
+    if (ps2_ready) {
+        pad_connected[mport] = 1;
+
+        // Pad was plugged back in: restore DualShock mode and rumble, one step per call
+        if (pad_restore[mport] == 1) {
+            padSetMainMode(port, slot, PAD_MMODE_DUALSHOCK, PAD_MMODE_UNLOCK);
+            pad_restore[mport] = 2;
+            return 0;
+        }
+        if (pad_restore[mport] == 2) {
+            if (actuators[mport] != 0) {
+                padSetActAlign(port, slot, rumbleAlign);
+            }
+            pad_restore[mport] = 0;
+            return 0;
+        }
+    }
+
+    // PS2 pad and, for player 1, the DualShock 4 on USB
+    ret[mport] = ReadPads(port, slot, &buttons[mport]);
+
+    if (mport < 2) {
+        if (ds4_was_connected[mport] && !DS4_Connected(mport)) {
+            ds4_was_connected[mport] = 0;
+            Ingame_Menu();
+            return 0;
+        }
+        ds4_was_connected[mport] = DS4_Connected(mport);
+    }
+
+    if (ret[mport] == 0) {
+        old_pad[mport] = 0;
+        rumble_timer[mport] = 0;
+    }
+
     if (ret[mport] != 0) {
         paddata[mport] = 0xffff ^ buttons[mport].btns;
         new_pad[mport] = paddata[mport] & ~old_pad[mport]; // For each press
@@ -199,10 +241,14 @@ static unsigned char Get_PS2Input(int mport)
             Ingame_Menu();
         }
         if (new_pad[mport] == Settings.PlayerInput[mport][1]) {
+            SaveGuard_Begin();
             FCEUI_SaveState(NULL);
+            SaveGuard_End();
         }
         if (new_pad[mport] == Settings.PlayerInput[mport][2]) {
+            SaveGuard_Begin();
             FCEUI_LoadState(NULL);
+            SaveGuard_End();
         }
         if (new_pad[mport] == Settings.PlayerInput[mport][3]) { // FDS_Disk_Swap
             if (GameInfo->type == GIT_FDS) {
@@ -283,24 +329,29 @@ static unsigned char Get_PS2Input(int mport)
         }
 
         // Tactile rumble on A / B press or Turbo A / B active
-        if (actuators[mport] != 0) {
-            int fire = (new_pad[mport] & Settings.PlayerInput[mport][5]) ||
+        {
+            int fire = Settings.vibration && ((new_pad[mport] & Settings.PlayerInput[mport][5]) ||
                        (new_pad[mport] & Settings.PlayerInput[mport][6]) ||
                        ((paddata[mport] & Settings.PlayerInput[mport][13]) && !rapid_a[mport]) ||
-                       ((paddata[mport] & Settings.PlayerInput[mport][14]) && !rapid_b[mport]);
+                       ((paddata[mport] & Settings.PlayerInput[mport][14]) && !rapid_b[mport]));
+            int on = 0;
 
             if (fire) {
                 rumble_timer[mport] = 3; // pulse length (~3 frames)
             }
 
-            if (rumble_timer[mport] > 0) {
-                actAlign[mport][0] = 1;  // small motor ON (crisp tap)
-                actAlign[mport][1] = 90; // large motor gentle thump (0-255)
-                padSetActDirect(port, slot, actAlign[mport]);
+            if (Settings.vibration && rumble_timer[mport] > 0) {
+                on = 1;
                 rumble_timer[mport]--;
-            } else {
-                actAlign[mport][0] = 0;
-                actAlign[mport][1] = 0;
+            }
+
+            if (mport < 2) {
+                ds4_rumble[mport] = on;
+            }
+
+            if (ps2_ready && actuators[mport] != 0) {
+                actAlign[mport][0] = on ? 1 : 0;   // small motor (crisp tap)
+                actAlign[mport][1] = on ? 90 : 0;  // large motor gentle thump (0-255)
                 padSetActDirect(port, slot, actAlign[mport]);
             }
         }

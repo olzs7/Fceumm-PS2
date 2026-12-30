@@ -16,6 +16,7 @@
 
 #include "../../driver.h"
 #include "ps2fceu.h"
+#include "ds4pad.h"
 
 // Settings
 extern vars Settings;
@@ -158,7 +159,7 @@ static int menu_input(int port, int center_screen)
         }
         ret[port] = padGetState(0, slot);
     }
-    ret[port] = padRead(0, slot, &buttons[port]); // port, slot, buttons
+    ret[port] = ReadPads(0, slot, &buttons[port]); // port, slot, buttons
     if (ret[port] != 0) {
         paddata[port]= 0xffff ^ buttons[port].btns;
         new_pad[port] = paddata[port] & ~old_pad[port]; // Buttons pressed AND NOT buttons previously pressed
@@ -466,8 +467,8 @@ extern  int SND_GetCurrSampleRate();
 
 static void Ingame_Menu_Controls();
 
-#define INGAME_MENU_N 11
-#define INGAME_MENU_EXIT_I 9
+#define INGAME_MENU_N 12
+#define INGAME_MENU_EXIT_I 10
 #define INGAME_MENU_PALETTE_I 7
 
 void Ingame_Menu()
@@ -494,6 +495,7 @@ void Ingame_Menu()
         { "Configure Input >" },
         { "Pal: " },
         { "Reset Game" },
+        { "Vibration: " },
         { "Exit Menu" },
         { "Exit Game" },
     };
@@ -528,6 +530,9 @@ void Ingame_Menu()
                     strcpy(options_state[i], "Default (FCEU)");
                 else
                     strcpy(options_state[i], palettes[Settings.current_palette - 1].desc);
+                break;
+            case 9:
+                strcpy(options_state[i], Settings.vibration ? "On" : "Off");
                 break;
         }
     }
@@ -599,11 +604,15 @@ void Ingame_Menu()
                     option_changed = 1;
                     break;
                 case 1:
+                    SaveGuard_Begin();
                     FCEUI_SaveState(NULL);
+                    SaveGuard_End();
                     SetupNESGS();
                     return;
                 case 2:
+                    SaveGuard_Begin();
                     FCEUI_LoadState(NULL);
+                    SaveGuard_End();
                     SetupNESGS();
                     return;
                 case 3:
@@ -653,10 +662,15 @@ void Ingame_Menu()
                     FCEUI_ResetNES();
                     SetupNESGS();
                     return;
-                case 9:
+                case 9: // Vibration
+                    Settings.vibration ^= 1;
+                    strcpy(options_state[i], Settings.vibration ? "On" : "Off");
+                    option_changed = 1;
+                    break;
+                case 10:
                     SetupNESGS();
                     return;
-                case 10:
+                case 11:
                     fdsswap = 0;
                     statenum = 0;
                     exitgame = 1;
@@ -684,7 +698,7 @@ static int menu_input_controls(int port, int is_changing_button, u32 *new_button
         }
         ret[port] = padGetState(0, slot);
     }
-    ret[port] = padRead(0, slot, &buttons[port]); // port, slot, buttons
+    ret[port] = ReadPads(0, slot, &buttons[port]); // port, slot, buttons
     if (ret[port] != 0) {
         paddata[port]= 0xffff ^ buttons[port].btns;
         new_pad[port] = paddata[port] & ~old_pad[port]; // Buttons pressed AND NOT buttons previously pressed

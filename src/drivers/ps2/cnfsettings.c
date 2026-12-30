@@ -5,9 +5,11 @@
 #define NEWLIB_PORT_AWARE
 #include <fileio.h>
 #include <fileXio_rpc.h>
+#include <fileio.h>
 
 #include "ps2fceu.h"
 #include "../../driver.h"
+#include "ds4pad.h"
 
 extern GSGLOBAL *gsGlobal;
 
@@ -122,6 +124,28 @@ static void apply_savepath(void)
 }
 
 //---------------------------------------------------------------------------
+static int save_guard_on = 0;
+
+void SaveGuard_Begin(void)
+{
+    static char card_dir[] = "mc0:/FCEUMM";
+
+    if (!DS4_Plugged() || strncmp(Settings.savepath, "mass", 4))
+        return;
+    fioMkdir("mc0:FCEUMM");
+    FCEUI_SetSaveDirs(card_dir);
+    save_guard_on = 1;
+}
+
+void SaveGuard_End(void)
+{
+    if (!save_guard_on)
+        return;
+    save_guard_on = 0;
+    FCEUI_SetSaveDirs(Settings.savepath);
+}
+
+//---------------------------------------------------------------------------
 void Load_Global_CNF(char *CNF_path_p)
 {
     int fd, var_cnt = 0;
@@ -199,6 +223,7 @@ void Load_Global_CNF(char *CNF_path_p)
         else if (!strcmp(name, "Sound"))            { Settings.sound            = atoi(value); }
         else if (!strcmp(name, "AutofirePattern"))  { Settings.autofire_pattern = atoi(value); }
         else if (!strcmp(name, "Palette"))          { Settings.current_palette  = atoi(value); }
+        else if (!strcmp(name, "Vibration"))        { Settings.vibration        = atoi(value); }
         else if (!strcmp(name, "Elfpath"))          { strcpy(Settings.elfpath,  value); }
         else if (!strcmp(name, "Savepath"))         { strcpy(Settings.savepath, value); }
         else if (!strcmp(name, "Skinpath"))         { strcpy(Settings.skinpath, value); }
@@ -472,6 +497,7 @@ void Save_Global_CNF(char *CNF_path_p)
         "Sound           = %d\r\n"
         "AutofirePattern = %d\r\n"
         "Palette         = %d\r\n"
+        "Vibration       = %d\r\n"
         "Elfpath         = %s\r\n"
         "Savepath        = %s\r\n"
         "Skinpath        = %s\r\n"
@@ -537,6 +563,7 @@ void Save_Global_CNF(char *CNF_path_p)
         Settings.sound,
         Settings.autofire_pattern,
         Settings.current_palette,
+        Settings.vibration,
         temp1,
         temp2,
         Settings.skinpath,
@@ -651,6 +678,7 @@ void Default_Global_CNF()
     Settings.input_4p_adaptor = 0; // False
     Settings.autofire_pattern = 0; // 0 - 1-on, 1-off
     Settings.current_palette  = 0; // 0 - Default
+    Settings.vibration        = 1; // On
     strcpy(Settings.elfpath,  "mc0:/BOOT/BOOT.ELF");
     strcpy(Settings.savepath, "mc0:/FCEUMM/");
     apply_savepath();

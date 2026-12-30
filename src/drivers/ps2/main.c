@@ -11,6 +11,7 @@
 #include "../../fceu-types.h"
 
 #include "ps2fceu.h"
+#include "ds4pad.h"
 extern char path[4096];
 extern vars Settings;
 extern skin FCEUSkin;
@@ -602,9 +603,6 @@ static void SND_Init();
        void SND_SetNextSampleRate();
         int SND_GetCurrSampleRate();
 
-/* TEST BUILD: screen colour shows how far the start up got */
-#define MARK(r, g, b) (*(volatile unsigned long long *)0x120000E0 = (r) | ((g) << 8) | ((b) << 16))
-
 int main(int argc, char *argv[])
 {
     int ret, sometime;
@@ -617,10 +615,8 @@ int main(int argc, char *argv[])
     mpartitions[2][0] = 0;
 
     // Setup PS2 here
-    MARK(255, 0, 0); /* red: program started */
     InitPS2();
     setupPS2Pad();
-    MARK(255, 255, 255); /* white: controllers ready */
 
     // Init Settings
     strcpy(boot_path, argv[0]);
@@ -651,7 +647,6 @@ int main(int argc, char *argv[])
         while (sometime--) asm("nop\nnop\nnop\nnop");
     }
 
-    MARK(0, 255, 255); /* light blue: settings loaded */
     SetupGSKit();
 
     gsKit_init_screen(gsGlobal); // Initialize everything
@@ -792,7 +787,10 @@ static int PS2_LoadGame(char *path)
     FCEUGI *tmp;
 
 //    CloseGame();
-    if ((tmp = FCEUI_LoadGame(path))) {
+    SaveGuard_Begin();
+    tmp = FCEUI_LoadGame(path);
+    SaveGuard_End();
+    if (tmp) {
         printf("Loaded!\n");
         CurGame = tmp;
         return 1;
@@ -995,7 +993,9 @@ void FCEUD_Update(const uint8 *XBuf, const int32 *tmpsnd, int32 ssize)
     OutputSound(tmpsnd, ssize);
 #endif
     if (Get_NESInput()) {
+        SaveGuard_Begin();
         FCEUI_CloseGame();
+        SaveGuard_End();
         CurGame = 0;
     }
 }

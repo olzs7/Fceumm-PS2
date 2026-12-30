@@ -25,6 +25,7 @@ typedef struct {
     u8 input_4p_adaptor;
     int autofire_pattern;
     int current_palette;
+    u8 vibration;
 } vars;
 
 typedef struct {

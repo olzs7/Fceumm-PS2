@@ -1,0 +1,482 @@
+/*
+ * Small DualShock 3 / DualShock 4 USB driver for the IOP.
+ * Based on the ds34usb module of Open PS2 Loader (AFL 3.0 licence).
+ * Up to two controllers (players 1 and 2). A read is queued each time the EE asks for the state, so
+ * the pad causes no USB traffic while the emulator is busy saving; nothing
+ * here ever blocks the emulator.
+ */
+#include "types.h"
+#include "irx.h"
+#include "loadcore.h"
+#include "stdio.h"
+#include "sifcmd.h"
+#include "sifrpc.h"
+#include "sysclib.h"
+#include "thbase.h"
+#include "usbd.h"
+#include "usbd_macro.h"
+
+IRX_ID("ds4usb", 1, 1);
+
+/* import tables */
+sifcmd_IMPORTS_start
+I_sceSifInitRpc
+I_sceSifSetRpcQueue
+I_sceSifRegisterRpc
+I_sceSifRpcLoop
+sifcmd_IMPORTS_end
+
+sysclib_IMPORTS_start
+I_memcpy
+I_memset
+sysclib_IMPORTS_end
+
+thbase_IMPORTS_start
+I_CreateThread
+I_StartThread
+I_GetThreadId
+thbase_IMPORTS_end
+
+usbd_IMPORTS_start
+I_sceUsbdRegisterLdd
+I_sceUsbdScanStaticDescriptor
+I_sceUsbdOpenPipe
+I_sceUsbdOpenPipeAligned
+I_sceUsbdClosePipe
+I_sceUsbdTransferPipe
+usbd_IMPORTS_end
+
+#define DS4_RPC_ID 0x18E3D504
+
+#define SONY_VID     0x054C
+#define DS4_PID      0x05C4
+#define DS4_PID_SLIM 0x09CC
+#define DS3_PID      0x0268
+
+/* DualShock 3 output report: rumble and player LED (from OPL ds34usb) */
+static const u8 ds3_output[48] = {
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x02, 0xff, 0x27, 0x10, 0x00, 0x32, 0xff,
+    0x27, 0x10, 0x00, 0x32, 0xff, 0x27, 0x10, 0x00,
+    0x32, 0xff, 0x27, 0x10, 0x00, 0x32, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+};
+
+#define MAX_PADS 2
+
+typedef struct
+{
+    u8 in_buf[64] __attribute__((aligned(64)));
+    u8 out_buf[64] __attribute__((aligned(64)));
+    u8 ctrl_buf[64] __attribute__((aligned(64)));
+    int dev_id;
+    int ctrl_pipe;
+    int in_pipe;
+    int out_pipe;
+    int number; /* 0 is player 1 */
+    int is_ds3;
+    u8 hid_iface; /* interface number of the HID part */
+    int ready;    /* set up, reports may be read */
+    int in_pending;
+    int ctrl_pending;
+    int out_busy;
+    int out_sent;
+    int got_in; /* the interrupt pipe has answered at least once */
+    int errors;
+    u8 rumble_on;
+    /* [0] ready, [1..3] report bytes 5..7, [4..5] left stick */
+    u8 state[8];
+} pad_t;
+
+static pad_t pads[MAX_PADS];
+
+static void clear_state(pad_t *p)
+{
+    memset(p->state, 0, sizeof(p->state));
+    p->state[1] = 0x08; /* d-pad released */
+    p->state[4] = 0x80;
+    p->state[5] = 0x80;
+}
+
+static void out_done(int result, int count, void *arg)
+{
+    pad_t *p = arg;
+
+    p->out_sent = 1;
+    p->out_busy = 0;
+}
+
+static void send_output(pad_t *p, u8 rumble)
+{
+    u8 *buf = p->out_buf;
+
+    if ((p->is_ds3 ? p->ctrl_pipe : p->out_pipe) < 0 || p->out_busy)
+        return;
+
+    memset(buf, 0, sizeof(p->out_buf));
+    if (p->is_ds3) {
+        /* the DS3 takes its output report over the control pipe */
+        memcpy(buf, ds3_output, sizeof(ds3_output));
+        buf[1] = 0xFE;                      /* small motor time */
+        buf[2] = rumble ? 0x01 : 0x00;      /* small motor */
+        buf[3] = 0xFE;                      /* big motor time */
+        buf[4] = rumble ? 0x60 : 0x00;      /* big motor */
+        buf[9] = p->number ? 0x04 : 0x02;   /* LED 1 or 2 */
+
+        p->out_busy = 1;
+        if (sceUsbdControlTransfer(p->ctrl_pipe, 0x21, 0x09, 0x0201, p->hid_iface, sizeof(ds3_output), buf, out_done, p) != USB_RC_OK)
+            p->out_busy = 0;
+        else
+            p->rumble_on = rumble;
+        return;
+    }
+    buf[0] = 0x05;
+    buf[1] = 0xFF;
+    buf[4] = rumble ? 0xFF : 0x00;    /* small motor */
+    buf[5] = rumble ? 0x40 : 0x00;    /* big motor */
+    buf[6] = p->number ? 0x40 : 0x00; /* light: red for player 2 */
+    buf[8] = p->number ? 0x00 : 0x40; /* light: blue for player 1 */
+
+    p->out_busy = 1;
+    if (sceUsbdInterruptTransfer(p->out_pipe, buf, 32, out_done, p) != USB_RC_OK)
+        p->out_busy = 0;
+    else
+        p->rumble_on = rumble;
+}
+
+static void in_done(int result, int count, void *arg);
+
+static void read_next(pad_t *p)
+{
+    if (p->in_pipe < 0 || p->in_pending)
+        return;
+
+    p->in_pending = 1;
+    if (sceUsbdInterruptTransfer(p->in_pipe, p->in_buf, sizeof(p->in_buf), in_done, p) != USB_RC_OK)
+        p->in_pending = 0;
+}
+
+/* rewrites a DS3 report in the DS4 layout the EE side understands */
+static void parse_ds3(u8 *state, const u8 *buf)
+{
+    /* d-pad bits up, right, down, left -> DS4 hat value */
+    static const u8 hat[16] = {8, 0, 2, 1, 4, 8, 3, 8, 6, 7, 8, 8, 5, 8, 8, 8};
+    u8 a = buf[2], b = buf[3];
+    u8 face = 0, other = 0;
+
+    if (b & 0x80) face |= 0x10;  /* square */
+    if (b & 0x40) face |= 0x20;  /* cross */
+    if (b & 0x20) face |= 0x40;  /* circle */
+    if (b & 0x10) face |= 0x80;  /* triangle */
+
+    if (b & 0x04) other |= 0x01; /* L1 */
+    if (b & 0x08) other |= 0x02; /* R1 */
+    if (b & 0x01) other |= 0x04; /* L2 */
+    if (b & 0x02) other |= 0x08; /* R2 */
+    if (a & 0x01) other |= 0x10; /* select */
+    if (a & 0x08) other |= 0x20; /* start */
+    if (a & 0x02) other |= 0x40; /* L3 */
+    if (a & 0x04) other |= 0x80; /* R3 */
+
+    state[0] = 1;
+    state[1] = face | hat[a >> 4];
+    state[2] = other;
+    state[3] = 0;
+    state[4] = buf[6];
+    state[5] = buf[7];
+}
+
+static void parse_report(pad_t *p, const u8 *buf)
+{
+    if (buf[0] != 0x01)
+        return;
+
+    if (p->is_ds3) {
+        parse_ds3(p->state, buf);
+    } else {
+        p->state[0] = 1;
+        p->state[1] = buf[5];
+        p->state[2] = buf[6];
+        p->state[3] = buf[7];
+        p->state[4] = buf[1];
+        p->state[5] = buf[2];
+    }
+}
+
+/* HID GET_REPORT; type 1 is an input report, 3 a feature report */
+static void get_report(pad_t *p, u8 type, u8 id, u16 length, sceUsbdDoneCallback done)
+{
+    if (p->ctrl_pipe < 0 || p->ctrl_pending)
+        return;
+
+    p->ctrl_pending = 1;
+    if (sceUsbdControlTransfer(p->ctrl_pipe, 0xA1, 0x01, (type << 8) | id, p->hid_iface, length, p->ctrl_buf, done, p) != USB_RC_OK)
+        p->ctrl_pending = 0;
+}
+
+static void poll_done(int result, int count, void *arg)
+{
+    pad_t *p = arg;
+
+    p->ctrl_pending = 0;
+    if (p->dev_id >= 0 && result == USB_RC_OK && count >= 10)
+        parse_report(p, p->ctrl_buf);
+}
+
+static void in_done(int result, int count, void *arg)
+{
+    pad_t *p = arg;
+
+    p->in_pending = 0;
+    p->got_in = 1;
+
+    if (p->dev_id < 0)
+        return;
+
+    if (result == USB_RC_OK) {
+        p->errors = 0;
+        parse_report(p, p->in_buf);
+    } else if (++p->errors > 16) {
+        clear_state(p);
+    }
+    /* the next read is queued by the next request from the EE */
+}
+
+static void start_reading(pad_t *p)
+{
+    p->ready = 1;
+    send_output(p, 0);
+    read_next(p);
+}
+
+/* PC and phone drivers read these two feature reports before using the pad */
+static void mac_done(int result, int count, void *arg)
+{
+    pad_t *p = arg;
+
+    p->ctrl_pending = 0;
+    if (p->dev_id >= 0)
+        start_reading(p);
+}
+
+static void calib_done(int result, int count, void *arg)
+{
+    pad_t *p = arg;
+
+    p->ctrl_pending = 0;
+    if (p->dev_id < 0)
+        return;
+
+    get_report(p, 3, 0x12, 16, mac_done);
+    if (!p->ctrl_pending)
+        start_reading(p);
+}
+
+static void ds3_enabled(int result, int count, void *arg)
+{
+    pad_t *p = arg;
+
+    p->ctrl_pending = 0;
+    if (p->dev_id >= 0)
+        start_reading(p);
+}
+
+static void config_done(int result, int count, void *arg)
+{
+    pad_t *p = arg;
+
+    if (p->is_ds3) {
+        /* a DS3 sends nothing until this feature report is written */
+        p->ctrl_buf[0] = 0x42;
+        p->ctrl_buf[1] = 0x0C;
+        p->ctrl_buf[2] = 0x00;
+        p->ctrl_buf[3] = 0x00;
+        p->ctrl_pending = 1;
+        if (sceUsbdControlTransfer(p->ctrl_pipe, 0x21, 0x09, 0x03F4, p->hid_iface, 4, p->ctrl_buf, ds3_enabled, p) != USB_RC_OK) {
+            p->ctrl_pending = 0;
+            start_reading(p);
+        }
+        return;
+    }
+
+    get_report(p, 3, 0x02, 37, calib_done);
+    if (!p->ctrl_pending)
+        start_reading(p);
+}
+
+static void release(pad_t *p)
+{
+    p->dev_id = -1;
+    if (p->in_pipe >= 0)
+        sceUsbdClosePipe(p->in_pipe);
+    if (p->out_pipe >= 0)
+        sceUsbdClosePipe(p->out_pipe);
+    if (p->ctrl_pipe >= 0)
+        sceUsbdClosePipe(p->ctrl_pipe);
+    p->in_pipe = p->out_pipe = p->ctrl_pipe = -1;
+    p->ready = 0;
+    p->in_pending = p->ctrl_pending = 0;
+    p->out_busy = p->out_sent = p->got_in = 0;
+    p->rumble_on = 0;
+    p->errors = 0;
+    clear_state(p);
+}
+
+static pad_t *find_pad(int devId)
+{
+    int i;
+
+    for (i = 0; i < MAX_PADS; i++)
+        if (pads[i].dev_id == devId)
+            return &pads[i];
+    return NULL;
+}
+
+static int ds4_probe(int devId)
+{
+    UsbDeviceDescriptor *device;
+
+    device = (UsbDeviceDescriptor *)sceUsbdScanStaticDescriptor(devId, NULL, USB_DT_DEVICE);
+    if (device == NULL || find_pad(-1) == NULL)
+        return 0;
+
+    return device->idVendor == SONY_VID && (device->idProduct == DS3_PID || device->idProduct == DS4_PID || device->idProduct == DS4_PID_SLIM);
+}
+
+static int ds4_connect(int devId)
+{
+    UsbDeviceDescriptor *device;
+    UsbConfigDescriptor *config;
+    UsbEndpointDescriptor *ep;
+    pad_t *p;
+    int count;
+    u8 iface = 0;
+
+    device = (UsbDeviceDescriptor *)sceUsbdScanStaticDescriptor(devId, NULL, USB_DT_DEVICE);
+    config = (UsbConfigDescriptor *)sceUsbdScanStaticDescriptor(devId, NULL, USB_DT_CONFIG);
+    ep = (UsbEndpointDescriptor *)sceUsbdScanStaticDescriptor(devId, NULL, USB_DT_ENDPOINT);
+    p = find_pad(-1); /* the first free player */
+    if (device == NULL || config == NULL || ep == NULL || p == NULL)
+        return 1;
+
+    p->dev_id = devId;
+    p->is_ds3 = device->idProduct == DS3_PID;
+    p->hid_iface = 3;
+    p->ctrl_pipe = sceUsbdOpenPipe(devId, NULL);
+
+    /* the DS4 also has audio interfaces: walk until the interrupt endpoints */
+    for (count = 0; count < 24 && ep->bLength != 0; count++) {
+        if (((u8 *)ep)[1] == USB_DT_INTERFACE)
+            iface = ((u8 *)ep)[2];
+        if (((u8 *)ep)[1] == USB_DT_ENDPOINT && ep->bmAttributes == USB_ENDPOINT_XFER_INT) {
+            if ((ep->bEndpointAddress & USB_ENDPOINT_DIR_MASK) == USB_DIR_IN && p->in_pipe < 0) {
+                p->in_pipe = sceUsbdOpenPipeAligned(devId, ep);
+                p->hid_iface = iface;
+            }
+            if ((ep->bEndpointAddress & USB_ENDPOINT_DIR_MASK) == USB_DIR_OUT && p->out_pipe < 0)
+                p->out_pipe = sceUsbdOpenPipeAligned(devId, ep);
+        }
+        if (p->in_pipe >= 0 && p->out_pipe >= 0)
+            break;
+        ep = (UsbEndpointDescriptor *)((u8 *)ep + ep->bLength);
+    }
+
+    if (p->ctrl_pipe < 0 || p->in_pipe < 0) {
+        release(p);
+        return 1;
+    }
+
+    sceUsbdSetConfiguration(p->ctrl_pipe, config->bConfigurationValue, config_done, p);
+    return 0;
+}
+
+static int ds4_disconnect(int devId)
+{
+    pad_t *p = find_pad(devId);
+
+    if (p != NULL)
+        release(p);
+    return 0;
+}
+
+static sceUsbdLddOps ds4_driver = {NULL, NULL, "ds4usb", ds4_probe, ds4_connect, ds4_disconnect};
+
+static int rpc_buf[16] __attribute__((aligned(16)));
+static SifRpcDataQueue_t rpc_queue __attribute__((aligned(16)));
+static SifRpcServerData_t rpc_server __attribute__((aligned(16)));
+
+/* request: one rumble byte per player; reply: 8 state bytes per player */
+static void *rpc_handler(int cmd, void *data, int size)
+{
+    u8 rumble[MAX_PADS];
+    u8 *reply = data;
+    u8 ds4_present = 0;
+    int i;
+
+    memcpy(rumble, data, sizeof(rumble));
+
+    for (i = 0; i < MAX_PADS; i++) {
+        pad_t *p = &pads[i];
+
+        /* one read per request (also retries an output that could not be queued) */
+        if (p->dev_id >= 0 && p->ready) {
+            read_next(p);
+            if (!p->out_sent)
+                send_output(p, 0);
+            /* nothing from the interrupt pipe yet: ask for the report directly */
+            if (!p->got_in)
+                get_report(p, 1, 0x01, sizeof(p->ctrl_buf), poll_done);
+        }
+
+        if (p->state[0] && rumble[i] != p->rumble_on)
+            send_output(p, rumble[i]);
+
+        if (p->dev_id >= 0 && !p->is_ds3)
+            ds4_present = 1;
+
+        memcpy(reply + i * 8, p->state, sizeof(p->state));
+    }
+
+    /* tells the emulator that a DualShock 4 is plugged in */
+    reply[6] = ds4_present;
+    return data;
+}
+
+static void rpc_thread(void *arg)
+{
+    sceSifInitRpc(0);
+    sceSifSetRpcQueue(&rpc_queue, GetThreadId());
+    sceSifRegisterRpc(&rpc_server, DS4_RPC_ID, rpc_handler, rpc_buf, NULL, NULL, &rpc_queue);
+    sceSifRpcLoop(&rpc_queue);
+}
+
+int _start(int argc, char *argv[])
+{
+    iop_thread_t thread;
+    int id, i;
+
+    memset(pads, 0, sizeof(pads));
+    for (i = 0; i < MAX_PADS; i++) {
+        pads[i].number = i;
+        pads[i].dev_id = -1;
+        pads[i].ctrl_pipe = pads[i].in_pipe = pads[i].out_pipe = -1;
+        clear_state(&pads[i]);
+    }
+
+    if (sceUsbdRegisterLdd(&ds4_driver) != USB_RC_OK)
+        return MODULE_NO_RESIDENT_END;
+
+    thread.attr = TH_C;
+    thread.thread = rpc_thread;
+    thread.priority = 40;
+    thread.stacksize = 0x800;
+    thread.option = 0;
+
+    id = CreateThread(&thread);
+    if (id <= 0)
+        return MODULE_NO_RESIDENT_END;
+
+    StartThread(id, NULL);
+    return MODULE_RESIDENT_END;
+}
