@@ -5,6 +5,8 @@
 #include <fileXio.h>
 #include <fileXio_rpc.h>
 #include <libhdd.h>
+#include <string.h>
+#include <usbhdfsd-common.h>
 #include <io_common.h>
 #include <sys/fcntl.h>
 #include <sys/stat.h>
@@ -210,6 +212,42 @@ int listcdvd(const char *path, entries *FileEntry) {
 }
 #endif
 
+/*
+ * USB drives and MX4SIO cards are all "mass" devices: the first one is mass:,
+ * the second mass1:. Ask the driver which is which and show it in the list.
+ */
+static int mass_kind(const char *path, char *label, const char *name)
+{
+    int dd, id;
+
+    if ((dd = fileXioDopen(path)) < 0)
+        return 0;
+    /* the answer is the block device name packed in an int: "usb" or "sdc" */
+    id = fileXioIoctl2(dd, USBMASS_IOCTL_GET_DRIVERNAME, NULL, 0, NULL, 0);
+    fileXioDclose(dd);
+
+    if (id >= 0 && !memcmp(&id, "sdc", 3))
+        sprintf(label, "%s (MX4SIO)", name);
+    else if (id >= 0 && !memcmp(&id, "usb", 3))
+        sprintf(label, "%s (USB)", name);
+    else
+        strcpy(label, name);
+    return 1;
+}
+
+/* names mass: in the device list and adds mass1: when a second one is there */
+static int add_mass_entries(entries *FileEntry, int n)
+{
+    mass_kind("mass0:/", FileEntry[2].displayname, "mass:");
+
+    if (mass_kind("mass1:/", FileEntry[n].displayname, "mass1:")) {
+        strcpy(FileEntry[n].filename, "mass1:/");
+        FileEntry[n].dircheck = 1;
+        n++;
+    }
+    return n;
+}
+
 int listdir(char *path, entries *FileEntry, int files_too)
 {
     int dd, n = 0;
@@ -234,6 +272,7 @@ int listdir(char *path, entries *FileEntry, int files_too)
 #ifdef CDSUPPORT
         FileEntry[4].dircheck = 1;
         n = 5;
+        n = add_mass_entries(FileEntry, n);
     }
     else if (!strncmp(path, "cdfs", 4)) {
         n = listcdvd(path, FileEntry);
@@ -321,6 +360,7 @@ int listpfs(char *path, entries *FileEntry, int files_too)
 #ifdef CDSUPPORT
         FileEntry[4].dircheck = 1;
         n = 5;
+        n = add_mass_entries(FileEntry, n);
     }
     else if (!strncmp(path, "cdfs", 4)) {
         n = listcdvd(path, FileEntry);
