@@ -123,7 +123,6 @@ void InitPS2()
     SifInitRpc(0);
 
     sbv_patch_enable_lmb();
-    MARK(255, 0, 0);
 
     SifExecModuleBuffer(&iomanX_irx, size_iomanX_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&fileXio_irx, size_fileXio_irx, 0, NULL, NULL);
@@ -146,11 +145,6 @@ void InitPS2()
 #endif
     SifExecModuleBuffer(&SMSUTILS_irx, size_SMSUTILS_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&usbd_irx, size_usbd_irx, 0, NULL, NULL);
-    MARK(0, 255, 0);
-    SifExecModuleBuffer(&bdm_irx, size_bdm_irx, 0, NULL, NULL);
-    SifExecModuleBuffer(&bdmfs_fatfs_irx, size_bdmfs_fatfs_irx, 0, NULL, NULL);
-    SifExecModuleBuffer(&usbmass_bd_irx, size_usbmass_bd_irx, 0, NULL, NULL);
-    MARK(0, 0, 255);
     ds4_module_id = SifExecModuleBuffer(&ds34usb_irx, size_ds34usb_irx, 0, NULL, &ds4_module_res);
     for (i = 0; i < 3; i++) { // Taken from ulaunchelf
         sometime = 0x01000000;
@@ -162,10 +156,8 @@ void InitPS2()
     SifExecModuleBuffer(&ps2atad_irx, size_ps2atad_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&ps2hdd_irx, size_ps2hdd_irx, sizeof(hddarg), hddarg, NULL);
     SifExecModuleBuffer(&ps2fs_irx, size_ps2fs_irx, sizeof(pfsarg), pfsarg, NULL);
-    MARK(255, 0, 255);
 
     mcInit(MC_TYPE_XMC);
-    MARK(0, 255, 255);
 
 #ifdef CDSUPPORT
     SifExecModuleBuffer(&cdvd_irx, size_cdvd_irx, 0, NULL, NULL);
@@ -179,16 +171,19 @@ void InitPS2()
 
     MARK(255, 255, 255);
     mtapInit();
-    MARK(0, 255, 0);
     padInit(0);
-    MARK(0, 0, 255);
     mtapPortOpen(0);
-    MARK(255, 0, 255);
     DS4_Init();
     MARK(0, 255, 255);
-    /* TEST: MX4SIO is loaded only after the pads are running */
+    /* TEST: the storage drivers are loaded only after the pads are running */
+    SifExecModuleBuffer(&bdm_irx, size_bdm_irx, 0, NULL, NULL);
+    MARK(255, 0, 0);
+    SifExecModuleBuffer(&bdmfs_fatfs_irx, size_bdmfs_fatfs_irx, 0, NULL, NULL);
+    MARK(0, 255, 0);
+    SifExecModuleBuffer(&usbmass_bd_irx, size_usbmass_bd_irx, 0, NULL, NULL);
+    MARK(0, 0, 255);
     SifExecModuleBuffer(&mx4sio_bd_irx, size_mx4sio_bd_irx, 0, NULL, NULL);
-    MARK(255, 128, 0);
+    MARK(255, 255, 0);
 }
 
 void init_custom_screen()
