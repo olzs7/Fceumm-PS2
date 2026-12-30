@@ -357,6 +357,7 @@ static int ds4_connect(int devId)
     UsbEndpointDescriptor *ep;
     int count;
     u8 iface = 0;
+    int found = 0;
 
     device = (UsbDeviceDescriptor *)sceUsbdScanStaticDescriptor(devId, NULL, USB_DT_DEVICE);
     config = (UsbConfigDescriptor *)sceUsbdScanStaticDescriptor(devId, NULL, USB_DT_CONFIG);
@@ -374,23 +375,27 @@ static int ds4_connect(int devId)
         if (((u8 *)ep)[1] == USB_DT_INTERFACE)
             iface = ((u8 *)ep)[2];
         if (((u8 *)ep)[1] == USB_DT_ENDPOINT && ep->bmAttributes == USB_ENDPOINT_XFER_INT) {
-            if ((ep->bEndpointAddress & USB_ENDPOINT_DIR_MASK) == USB_DIR_IN && in_pipe < 0)
+            if ((ep->bEndpointAddress & USB_ENDPOINT_DIR_MASK) == USB_DIR_IN && !found)
             {
-                in_pipe = sceUsbdOpenPipeAligned(devId, ep);
+                /* the DS4 is polled over the control pipe only: no
+                   interrupt pipe is opened for it */
+                if (is_ds3)
+                    in_pipe = sceUsbdOpenPipeAligned(devId, ep);
                 diag[8] = ep->bEndpointAddress;
                 hid_iface = iface;
+                found = 1;
             }
             if ((ep->bEndpointAddress & USB_ENDPOINT_DIR_MASK) == USB_DIR_OUT && out_pipe < 0 && is_ds3)
             {
                 out_pipe = sceUsbdOpenPipeAligned(devId, ep);
             }
         }
-        if (in_pipe >= 0 && (out_pipe >= 0 || !is_ds3))
+        if (found && (out_pipe >= 0 || !is_ds3))
             break;
         ep = (UsbEndpointDescriptor *)((u8 *)ep + ep->bLength);
     }
 
-    if (ctrl_pipe < 0 || in_pipe < 0) {
+    if (ctrl_pipe < 0 || !found || (is_ds3 && in_pipe < 0)) {
         release();
         return 1;
     }
