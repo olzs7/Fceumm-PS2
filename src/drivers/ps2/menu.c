@@ -570,11 +570,6 @@ void Ingame_Menu()
             else {
                 menu_primitive("Options", &MENU_TEX, menu_x1, menu_y1, menu_x2, menu_y2);
 
-                // diagnostics in their own box, above the menu
-                menu_background(20, 14, gsGlobal->Width - 20, 14 + FONT_HEIGHT*2 + 8, 2);
-                printXY(DS4_StatusText(), 30, 18, 4, FCEUSkin.textcolor, 1, 0);
-                printXY(DS4_StatusText2(), 30, 18 + FONT_HEIGHT, 4, FCEUSkin.textcolor, 1, 0);
-
                 for (i = 0; i < INGAME_MENU_N; i++) {
                     strcpy(options_buffer, options[i]);
                     strcat(options_buffer, options_state[i]);
