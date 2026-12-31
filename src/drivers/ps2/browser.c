@@ -84,6 +84,9 @@ char* browseup(char *path)
     return path;
 }
 
+// Fast scrolling requested by the pad: -1/1 = one page up/down, -2/2 = first/last entry
+static int jump = 0;
+
 int RomBrowserInput(int files_too, int inside_menu)
 {
     // Was easier just to c&p and replace port with 0
@@ -131,6 +134,18 @@ int RomBrowserInput(int files_too, int inside_menu)
             else {
                 oldselect = -1;
             }
+        }
+        if (new_pad[0] & PAD_L1) {
+            jump = -1;
+        }
+        if (new_pad[0] & PAD_R1) {
+            jump = 1;
+        }
+        if (new_pad[0] & PAD_L2) {
+            jump = -2;
+        }
+        if (new_pad[0] & PAD_R2) {
+            jump = 2;
         }
         if (new_pad[0] & PAD_TRIANGLE) {
             oldselect = -4;
@@ -544,6 +559,22 @@ char* Browser(int files_too, int menu_id)
     while (1) { // List loop
         selection += RomBrowserInput(files_too, menu_id);
 
+        if (jump) {
+            // Stops at the ends of the list instead of wrapping around
+            if (jump == -2)
+                selection = 0;
+            else if (jump == 2)
+                selection = n - 1;
+            else {
+                selection += jump * max_item;
+                if (selection > n - 1)
+                    selection = n - 1;
+                if (selection < 0)
+                    selection = 0;
+            }
+            jump = 0;
+        }
+
         if (drawn_screen == 1) { // Workaround for screenbuffer limitation in PAL mode
             init_custom_screen();
             oldselect = -3;
@@ -756,7 +787,7 @@ char* Browser(int files_too, int menu_id)
             }
         } // End if file selected
         if (selected_dir) {
-            if (!strncmp(path, "pfs", 3) && menu_id)
+            if (!strncmp(path, "pfs", 3) && menu_id == 1)
                 needed_path[1] = part_num;
             if (strcmp(path, "hdd0:/")) {
                 //free(FileEntry);
