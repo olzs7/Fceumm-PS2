@@ -87,6 +87,10 @@ char* browseup(char *path)
 // Fast scrolling requested by the pad: -1/1 = one page up/down, -2/2 = first/last entry
 static int jump = 0;
 
+// CPU cycles (294.912 MHz): wait before repeating, then time between moves
+#define REPEAT_DELAY 103000000u // about 0.35 s
+#define REPEAT_RATE   15000000u // about 0.05 s
+
 int RomBrowserInput(int files_too, int inside_menu)
 {
     // Was easier just to c&p and replace port with 0
@@ -548,6 +552,7 @@ char* Browser(int files_too, int menu_id)
 
     int list_offset = text_line;
     int top = 0; // first entry shown on screen
+    u32 held_since = 0;
 
     // Switch to one shot drawing queue
     gsKit_mode_switch(gsGlobal, GS_ONESHOT);
@@ -581,22 +586,22 @@ char* Browser(int files_too, int menu_id)
             oldselect = -3;
         }
 
-        if (old_pad[0] & PAD_DOWN) {
-            button_held++;
-            if (button_held >= 32767) {
-                button_held = 32767;
-                selection++;
+        // Holding up or down repeats the move. Timed with the CPU cycle counter,
+        // so the speed does not depend on how long reading the pads takes.
+        if (old_pad[0] & (PAD_UP | PAD_DOWN)) {
+            u32 now;
+            __asm__ volatile("mfc0 %0, $9" : "=r"(now));
+            if (!button_held) {
+                button_held = 1; // just pressed
+                held_since = now;
+            }
+            else if (now - held_since >= (button_held == 1 ? REPEAT_DELAY : REPEAT_RATE)) {
+                button_held = 2; // repeating
+                held_since = now;
+                selection += (old_pad[0] & PAD_DOWN) ? 1 : -1;
             }
         }
-
-        if (old_pad[0] & PAD_UP) {
-            button_held++;
-            if (button_held >= 32767) {
-                button_held = 32767;
-                selection--;
-            }
-        }
-        if (!(old_pad[0] & PAD_UP) && !(old_pad[0] & PAD_DOWN)) {
+        else {
             button_held = 0;
         }
 
