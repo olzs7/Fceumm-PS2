@@ -147,6 +147,8 @@ void SaveGuard_Begin(void)
 {
     static char card_dir[] = "mc0:/FCEUMM";
 
+    return; // TEST ONLY: let USB saves happen with a DS4 plugged in
+
     if (!DS4_Plugged() || strncmp(Settings.savepath, "mass", 4))
         return;
     if (savepath_on_mx4sio())
