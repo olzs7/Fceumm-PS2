@@ -88,6 +88,13 @@ char* browseup(char *path)
     return path;
 }
 
+// Fast scrolling requested by the pad: -1/1 = one page up/down, -2/2 = first/last entry
+static int jump = 0;
+
+// CPU cycles (294.912 MHz): wait before repeating, then time between moves
+#define REPEAT_DELAY 103000000u // about 0.35 s
+#define REPEAT_RATE   15000000u // about 0.05 s
+
 int RomBrowserInput(int files_too, int inside_menu)
 {
     // Was easier just to c&p and replace port with 0
@@ -135,6 +142,18 @@ int RomBrowserInput(int files_too, int inside_menu)
             else {
                 oldselect = -1;
             }
+        }
+        if (new_pad[0] & PAD_L1) {
+            jump = -1;
+        }
+        if (new_pad[0] & PAD_R1) {
+            jump = 1;
+        }
+        if (new_pad[0] & PAD_L2) {
+            jump = -2;
+        }
+        if (new_pad[0] & PAD_R2) {
+            jump = 2;
         }
         if (new_pad[0] & PAD_TRIANGLE) {
             oldselect = -4;
@@ -579,6 +598,8 @@ char* Browser(int files_too, int menu_id)
     entries *FileEntry = calloc(sizeof(entries), FILEENTRY_SIZE);
 
     int list_offset = text_line;
+    int top = 0; // first entry shown on screen
+    u32 held_since = 0;
 
     // Switch to one shot drawing queue
     gsKit_mode_switch(gsGlobal, GS_ONESHOT);
@@ -591,27 +612,43 @@ char* Browser(int files_too, int menu_id)
     while (1) { // List loop
         selection += RomBrowserInput(files_too, menu_id);
 
+        if (jump) {
+            // Stops at the ends of the list instead of wrapping around
+            if (jump == -2)
+                selection = 0;
+            else if (jump == 2)
+                selection = n - 1;
+            else {
+                selection += jump * max_item;
+                if (selection > n - 1)
+                    selection = n - 1;
+                if (selection < 0)
+                    selection = 0;
+            }
+            jump = 0;
+        }
+
         if (drawn_screen == 1) { // Workaround for screenbuffer limitation in PAL mode
             init_custom_screen();
             oldselect = -3;
         }
 
-        if (old_pad[0] & PAD_DOWN) {
-            button_held++;
-            if (button_held >= 32767) {
-                button_held = 32767;
-                selection++;
+        // Holding up or down repeats the move. Timed with the CPU cycle counter,
+        // so the speed does not depend on how long reading the pads takes.
+        if (old_pad[0] & (PAD_UP | PAD_DOWN)) {
+            u32 now;
+            __asm__ volatile("mfc0 %0, $9" : "=r"(now));
+            if (!button_held) {
+                button_held = 1; // just pressed
+                held_since = now;
+            }
+            else if (now - held_since >= (button_held == 1 ? REPEAT_DELAY : REPEAT_RATE)) {
+                button_held = 2; // repeating
+                held_since = now;
+                selection += (old_pad[0] & PAD_DOWN) ? 1 : -1;
             }
         }
-
-        if (old_pad[0] & PAD_UP) {
-            button_held++;
-            if (button_held >= 32767) {
-                button_held = 32767;
-                selection--;
-            }
-        }
-        if (!(old_pad[0] & PAD_UP) && !(old_pad[0] & PAD_DOWN)) {
+        else {
             button_held = 0;
         }
 
@@ -691,6 +728,7 @@ char* Browser(int files_too, int menu_id)
             }
             strcpy(oldpath, path); // Needed so listdir isn't called every loop
             oldselect = -1; // So the screen draws on load
+            top = 0;
             printf("n = %d\n", n);
         }
 
@@ -702,12 +740,12 @@ char* Browser(int files_too, int menu_id)
             gsKit_clear(gsGlobal, GS_SETREG_RGBAQ(0x00, 0x00, 0x00, 0x00, 0x00));
             browser_primitive("FCEUltra PS2 B0.93 [x.3.3]", "Browser", &BG_TEX, menu_x1, menu_y1, menu_x2, menu_y2);
 
-            if (selection > max_item) {
-                list_offset = text_line - (selection - max_item) * FONT_HEIGHT;
-            }
-            if (selection <= max_item) {
-                list_offset = text_line;
-            }
+            // Scroll the list only when the cursor would leave the screen
+            if (selection < top)
+                top = selection;
+            if (selection > top + max_item)
+                top = selection - max_item;
+            list_offset = text_line - top * FONT_HEIGHT;
             for (i = 0; i < n; i++) { // Display list
                 if (i*16+list_offset >= menu_y2 - FONT_HEIGHT) {
                     continue;

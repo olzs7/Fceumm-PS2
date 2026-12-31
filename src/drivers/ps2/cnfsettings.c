@@ -127,41 +127,16 @@ static void apply_savepath(void)
 }
 
 //---------------------------------------------------------------------------
-static int save_guard_on = 0;
-
-/* non zero if the save path is on an MX4SIO card, which is not on USB */
-static int savepath_on_mx4sio(void)
-{
-    int dd, id;
-
-    dd = fileXioDopen(strncmp(Settings.savepath, "mass1:", 6) ? "mass0:/" : "mass1:/");
-    if (dd < 0)
-        return 0;
-    id = fileXioIoctl2(dd, USBMASS_IOCTL_GET_DRIVERNAME, NULL, 0, NULL, 0);
-    fileXioDclose(dd);
-
-    return id >= 0 && !memcmp(&id, "sdc", 3);
-}
-
+/* Called around every save and load. It used to send USB saves to the memory
+   card while a DualShock 4 was plugged in, because writing froze with the old
+   drivers. With the current drivers saving on USB works (tested on FAT32 and
+   exFAT), so the save path is now always used as it is. */
 void SaveGuard_Begin(void)
 {
-    static char card_dir[] = "mc0:/FCEUMM";
-
-    if (!DS4_Plugged() || strncmp(Settings.savepath, "mass", 4))
-        return;
-    if (savepath_on_mx4sio())
-        return;
-    fioMkdir("mc0:FCEUMM");
-    FCEUI_SetSaveDirs(card_dir);
-    save_guard_on = 1;
 }
 
 void SaveGuard_End(void)
 {
-    if (!save_guard_on)
-        return;
-    save_guard_on = 0;
-    FCEUI_SetSaveDirs(Settings.savepath);
 }
 
 //---------------------------------------------------------------------------
