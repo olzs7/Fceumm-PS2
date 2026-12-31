@@ -547,6 +547,7 @@ char* Browser(int files_too, int menu_id)
     entries *FileEntry = calloc(sizeof(entries), FILEENTRY_SIZE);
 
     int list_offset = text_line;
+    int top = 0; // first entry shown on screen
 
     // Switch to one shot drawing queue
     gsKit_mode_switch(gsGlobal, GS_ONESHOT);
@@ -675,6 +676,7 @@ char* Browser(int files_too, int menu_id)
             }
             strcpy(oldpath, path); // Needed so listdir isn't called every loop
             oldselect = -1; // So the screen draws on load
+            top = 0;
             printf("n = %d\n", n);
         }
 
@@ -686,12 +688,12 @@ char* Browser(int files_too, int menu_id)
             gsKit_clear(gsGlobal, GS_SETREG_RGBAQ(0x00, 0x00, 0x00, 0x00, 0x00));
             browser_primitive("FCEUltra PS2 B0.93 [x.3.3]", "Browser", &BG_TEX, menu_x1, menu_y1, menu_x2, menu_y2);
 
-            if (selection > max_item) {
-                list_offset = text_line - (selection - max_item) * FONT_HEIGHT;
-            }
-            if (selection <= max_item) {
-                list_offset = text_line;
-            }
+            // Scroll the list only when the cursor would leave the screen
+            if (selection < top)
+                top = selection;
+            if (selection > top + max_item)
+                top = selection - max_item;
+            list_offset = text_line - top * FONT_HEIGHT;
             for (i = 0; i < n; i++) { // Display list
                 if (i*16+list_offset >= menu_y2 - FONT_HEIGHT) {
                     continue;
