@@ -444,12 +444,10 @@ void Save_Skin_CNF(char *CNF_path_p)
 /* TEMPORARY test build: shows how far saving the settings got */
 extern int no_mx4sio;
 
-static void save_step(int n)
+static void show_msg(char *msg)
 {
-    char msg[32];
     int i;
 
-    sprintf(msg, "SAVE STEP %d %s", n, no_mx4sio ? "NO SD" : "SD");
     /* twice: a queued picture is only shown after the next flip */
     for (i = 0; i < 2; i++) {
         gsKit_clear(gsGlobal, GS_SETREG_RGBAQ(0x00, 0x00, 0x00, 0x00, 0x00));
@@ -458,6 +456,33 @@ static void save_step(int n)
     }
     for (i = 0; i < 60; i++)
         gsKit_vsync_wait();
+}
+
+static void save_step(int n)
+{
+    char msg[32];
+
+    sprintf(msg, "SAVE STEP %d %s", n, no_mx4sio ? "NO SD" : "SD");
+    show_msg(msg);
+}
+
+/* TEMPORARY test build: try a memory card write before the menu appears */
+void boot_card_test(void)
+{
+    int fd, ok = 0;
+
+    show_msg("BOOT TEST 1");
+    fioMkdir("mc0:FCEUMM");
+    show_msg("BOOT TEST 2");
+    fd = fioOpen("mc0:/FCEUMM/test.tmp", FIO_O_CREAT | FIO_O_WRONLY | FIO_O_TRUNC);
+    show_msg("BOOT TEST 3");
+    if (fd >= 0) {
+        ok = (fioWrite(fd, "ok", 2) == 2);
+        fioClose(fd);
+    }
+    show_msg(ok ? "BOOT TEST 4 OK" : "BOOT TEST 4 ERROR");
+    fioRemove("mc0:/FCEUMM/test.tmp");
+    show_msg(ok ? "BOOT TEST 5 OK" : "BOOT TEST 5 ERROR");
 }
 
 void Save_Global_CNF(char *CNF_path_p)

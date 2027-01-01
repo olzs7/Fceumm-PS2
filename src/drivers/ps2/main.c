@@ -631,6 +631,7 @@ static void GoToHomeFolder(void)
 }
 
 void load_mx4sio(void);
+void boot_card_test(void);
 
 int main(int argc, char *argv[])
 {
@@ -785,6 +786,8 @@ int main(int argc, char *argv[])
     SND_Init();
 
     SetupNESTexture();
+
+    boot_card_test();
 
     GoToHomeFolder();
 
