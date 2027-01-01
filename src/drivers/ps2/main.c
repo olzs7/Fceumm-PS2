@@ -20,6 +20,7 @@ extern vars Settings;
 extern skin FCEUSkin;
 char mpartitions[4][256];
 int FONT_HEIGHT = 16;
+u8 game_wide = 0;
 int FONT_WIDTH = 8;
 /************************************/
 /* FCEUltra Variables               */
@@ -886,7 +887,7 @@ void SetupNESGS()
     gsKit_mode_switch(gsGlobal, GS_PERSISTENT);
     gsKit_queue_reset(gsGlobal->Per_Queue);
 
-    if (Settings.filter) {
+    if (Settings.filter && !IS_240P) {
         NES_TEX.Filter = GS_FILTER_LINEAR;
     }
     else {
@@ -907,7 +908,14 @@ void SetupNESGS()
 
     int offsetX = 0, width = gsGlobal->Width;
 
-    if (gsGlobal->Mode == GS_MODE_NTSC) {
+    if (IS_240P) {
+        // All 240 NES lines, pixel for pixel
+        v1 = 0;
+        v2 = NES_TEX.Height;
+        y2 = NES_TEX.Height;
+        width = game_wide ? gsGlobal->Width : NES_TEX.Width;
+    }
+    else if (gsGlobal->Mode == GS_MODE_NTSC) {
         v1 = 8;
         v2 = (NES_TEX.Height - 16) + 8;
         y2 = (NES_TEX.Height - 16);
@@ -976,6 +984,7 @@ void RenderFrame(const uint8 *frame)
     // Don't swap these lines
     /* vsync and flip buffer */
     gsKit_sync_flip(gsGlobal);
+    SetPixelWidth(GAME_MAGH);
 
     /* execute render queue */
     gsKit_queue_exec(gsGlobal);

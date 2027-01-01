@@ -216,6 +216,24 @@ void drawChar(unsigned int c, int x, int y, int z, u64 colour)
         cm = &FontBuffer[c * 16];  //   cm points to normal char def in active font
 
     pixMask = 0x80;
+    if (IS_240P) {
+        // Half height: join each two font rows, so that no stroke is lost
+        int top = y / 2;
+        for (i = 0; i < 8; i++, pixMask >>= 1) {
+            pixBase = -1;
+            for (j = 0; j <= 8; j++) {
+                int on = (j < 8) && ((cm[j * 2] | cm[j * 2 + 1]) & pixMask);
+                if (on && pixBase < 0) {
+                    pixBase = j;
+                }
+                else if (!on && pixBase >= 0) {
+                    gsKit_prim_sprite(gsGlobal, x + i, top + pixBase, x + i + 1, top + j, z, colour);
+                    pixBase = -1;
+                }
+            }
+        }
+        return;
+    }
     for (i = 0; i < 8; i++) {  // For i == each pixel column
         pixBase = -1;
         for (j = 0; j < 16; j++) {                     // For j == each pixel row

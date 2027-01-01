@@ -441,8 +441,26 @@ void Save_Skin_CNF(char *CNF_path_p)
 }  // Ends Save_Skin_CNF
 
 //---------------------------------------------------------------------------
+/* TEMPORARY test build: shows how far saving the settings got */
+static void save_step(int n)
+{
+    char msg[32];
+    int i;
+
+    sprintf(msg, "SAVE STEP %d", n);
+    /* twice: a queued picture is only shown after the next flip */
+    for (i = 0; i < 2; i++) {
+        gsKit_clear(gsGlobal, GS_SETREG_RGBAQ(0x00, 0x00, 0x00, 0x00, 0x00));
+        printXY(msg, gsGlobal->Width / 3, 100, 4, GS_SETREG_RGBAQ(0x80, 0x80, 0x80, 0x80, 0x00), 1, 0);
+        DrawScreen(gsGlobal);
+    }
+    for (i = 0; i < 60; i++)
+        gsKit_vsync_wait();
+}
+
 void Save_Global_CNF(char *CNF_path_p)
 {
+    save_step(1);
     // Begin hdd path conversion
     char temp1[1024];
     char temp2[1024];
@@ -616,13 +634,17 @@ void Save_Global_CNF(char *CNF_path_p)
     // Note that the final argument above measures accumulated string size,
     // used for fioWrite below, so it's not one of the config variables.
 
+    save_step(2);
     fd = fioOpen(CNF_path_p, FIO_O_CREAT | FIO_O_WRONLY | FIO_O_TRUNC);
+    save_step(3);
     if (fd >= 0) {
         if (CNF_size == fioWrite(fd, CNF_p, CNF_size))
             CNF_edited = false;
 
+        save_step(4);
         fioClose(fd);
     }
+    save_step(5);
     
     free(CNF_p);
 
@@ -658,6 +680,7 @@ void Save_Global_CNF(char *CNF_path_p)
         }
         apply_savepath();
     }
+    save_step(6);
 
 
 }  // Ends Save_Global_CNF

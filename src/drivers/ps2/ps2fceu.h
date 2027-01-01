@@ -41,6 +41,22 @@ typedef struct {
     char bgMenu[1024];
 } skin;
 
+// Experimental "240p Pixel" display mode (value of Settings.display).
+// NTSC 240p for both the menus and the game. The menus use a 640 wide picture
+// and the game a 256 wide one (one NES pixel = one screen pixel). Only the
+// pixel width changes between them; the video signal stays the same.
+#define DISPLAY_240P 3
+#define IS_240P (Settings.display == DISPLAY_240P)
+// Menus are laid out on 480 lines and drawn at half height in 240p
+#define UI_HEIGHT (IS_240P ? 480 : gsGlobal->Height)
+#define UI_Y(y) (IS_240P ? (float)(y) * 0.5f : (float)(y))
+#define MENU_MAGH 3 // 2560 / 640 - 1
+#define GAME_MAGH 9 // 2560 / 256 - 1
+
+// 240p: set while the in-game menu is open, so the game picture behind it
+// is drawn for the 640 wide menu picture
+extern u8 game_wide;
+
 // Initialization prototypes
 void SetupGSKit();
 void InitPS2();
@@ -48,6 +64,7 @@ void init_custom_screen();
 void setupPS2Pad();
 
 void SetDisplayOffset();
+void SetPixelWidth(int magh);
 void DrawScreen(GSGLOBAL *gsGlobal);
 
 // Text related prototypes

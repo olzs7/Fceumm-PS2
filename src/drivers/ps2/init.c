@@ -203,6 +203,14 @@ void init_custom_screen()
         gsGlobal->Height = 480;
         VCK = 2;
     }
+    else if (IS_240P) {
+        gsGlobal->Mode = GS_MODE_NTSC;
+        gsGlobal->Interlace = GS_NONINTERLACED;
+        gsGlobal->Field = GS_FRAME;
+        gsGlobal->Width = 640;
+        gsGlobal->Height = 240;
+        VCK = 4;
+    }
 
     if (Settings.display == 0 || Settings.display == 1) {
         if (!Settings.interlace) {
@@ -224,6 +232,15 @@ void SetDisplayOffset()
     gsKit_set_display_offset(gsGlobal, Settings.offset_x * VCK, Settings.offset_y);
 }
 
+// 240p mode only: changes how wide a pixel is, without a video mode change
+void SetPixelWidth(int magh)
+{
+    if (IS_240P && gsGlobal->MagH != magh) {
+        gsGlobal->MagH = magh;
+        SetDisplayOffset();
+    }
+}
+
 void DrawScreen(GSGLOBAL *gsGlobal)
 {
     int i;
@@ -232,6 +249,7 @@ void DrawScreen(GSGLOBAL *gsGlobal)
     while (i--) asm("nop\nnop\nnop\nnop");
 
     gsKit_sync_flip(gsGlobal);
+    SetPixelWidth(MENU_MAGH);
 
     gsKit_queue_exec(gsGlobal);
 }
