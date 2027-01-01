@@ -630,6 +630,8 @@ static void GoToHomeFolder(void)
     strzncpy(path, Settings.homepath, sizeof(path) - 1);
 }
 
+void load_mx4sio(void);
+
 int main(int argc, char *argv[])
 {
     int ret, sometime;
@@ -644,6 +646,7 @@ int main(int argc, char *argv[])
     // Setup PS2 here
     InitPS2();
     setupPS2Pad();
+    load_mx4sio();
 
     // Init Settings
     strcpy(boot_path, argv[0]);

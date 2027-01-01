@@ -442,12 +442,14 @@ void Save_Skin_CNF(char *CNF_path_p)
 
 //---------------------------------------------------------------------------
 /* TEMPORARY test build: shows how far saving the settings got */
+extern int no_mx4sio;
+
 static void save_step(int n)
 {
     char msg[32];
     int i;
 
-    sprintf(msg, "SAVE STEP %d", n);
+    sprintf(msg, "SAVE STEP %d %s", n, no_mx4sio ? "NO SD" : "SD");
     /* twice: a queued picture is only shown after the next flip */
     for (i = 0; i < 2; i++) {
         gsKit_clear(gsGlobal, GS_SETREG_RGBAQ(0x00, 0x00, 0x00, 0x00, 0x00));

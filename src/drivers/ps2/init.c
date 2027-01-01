@@ -173,8 +173,33 @@ void InitPS2()
     padInit(0);
     mtapPortOpen(0);
     DS4_Init();
+}
+
+/* TEMPORARY test build: holding L1 while starting skips the MX4SIO driver */
+int no_mx4sio = 0;
+
+void load_mx4sio(void)
+{
+    struct padButtonStatus b;
+    int i, state;
+    u32 start, now;
+
+    /* watch L1 for about 1.5 seconds */
+    for (i = 0; i < 150; i++) {
+        state = padGetState(0, 0);
+        if ((state == PAD_STATE_STABLE || state == PAD_STATE_FINDCTP1)
+          && padRead(0, 0, &b) != 0 && ((0xffff ^ b.btns) & PAD_L1))
+            no_mx4sio = 1;
+
+        __asm__ volatile("mfc0 %0, $9" : "=r"(start));
+        do {
+            __asm__ volatile("mfc0 %0, $9" : "=r"(now));
+        } while (now - start < 2949120); /* 10 ms */
+    }
+
     /* MX4SIO shares the pad and card port: loaded after they are running */
-    SifExecModuleBuffer(&mx4sio_bd_irx, size_mx4sio_bd_irx, 0, NULL, NULL);
+    if (!no_mx4sio)
+        SifExecModuleBuffer(&mx4sio_bd_irx, size_mx4sio_bd_irx, 0, NULL, NULL);
 }
 
 void init_custom_screen()
