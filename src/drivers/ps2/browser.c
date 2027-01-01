@@ -588,9 +588,9 @@ char* Browser(int files_too, int menu_id)
     }
 
     int menu_x1 = gsGlobal->Width  * 0.05;
-    int menu_y1 = gsGlobal->Height * 0.05;
+    int menu_y1 = UI_HEIGHT * 0.05;
     int menu_x2 = gsGlobal->Width  * 0.95;
-    int menu_y2 = gsGlobal->Height * 0.95;
+    int menu_y2 = UI_HEIGHT * 0.95;
     int text_line = menu_y1 + 40;
 
     oldselect = -1;
@@ -629,7 +629,16 @@ char* Browser(int files_too, int menu_id)
         }
 
         if (drawn_screen == 1) { // Workaround for screenbuffer limitation in PAL mode
-            init_custom_screen();
+            if (IS_240P && gsGlobal->Height == 240 && gsGlobal->Mode == GS_MODE_NTSC
+              && gsGlobal->Interlace == GS_NONINTERLACED) {
+                // Already in 240p: setting the mode again would make the TV resync.
+                // Only drop the game picture still waiting in the draw queue.
+                gsKit_queue_reset(gsGlobal->Per_Queue);
+                gsGlobal->DrawOrder = GS_PER_OS;
+            }
+            else {
+                init_custom_screen();
+            }
             oldselect = -3;
         }
 
@@ -662,7 +671,7 @@ char* Browser(int files_too, int menu_id)
             if (gsGlobal->Interlace == GS_NONINTERLACED)
                 max_item = 9;
         }
-        else if (Settings.display == 2) {
+        else if (Settings.display == 2 || IS_240P) {
             max_item = 23;
         }
         
@@ -690,9 +699,9 @@ char* Browser(int files_too, int menu_id)
         }
         if (oldselect == -3) { // Reset browser dimensions
             menu_x1 = gsGlobal->Width  * 0.05;
-            menu_y1 = gsGlobal->Height * 0.05;
+            menu_y1 = UI_HEIGHT * 0.05;
             menu_x2 = gsGlobal->Width  * 0.95;
-            menu_y2 = gsGlobal->Height * 0.95;
+            menu_y2 = UI_HEIGHT * 0.95;
             text_line = menu_y1 + 40;
         }
 
