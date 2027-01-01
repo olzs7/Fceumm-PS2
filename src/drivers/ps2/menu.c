@@ -73,16 +73,16 @@ void menu_background(float x1, float y1, float x2, float y2, int z)
     int thickness = 3;
 
     // Border
-    gsKit_prim_sprite(gsGlobal, x1, y1, x2, y1+thickness, z, FCEUSkin.frame); // Top
-    gsKit_prim_sprite(gsGlobal, x1, y1, x1+thickness, y2, z, FCEUSkin.frame); // Left
-    gsKit_prim_sprite(gsGlobal, x2-thickness, y1, x2, y2, z, FCEUSkin.frame); // Right
-    gsKit_prim_sprite(gsGlobal, x1, y2-thickness, x2, y2, z, FCEUSkin.frame); // Bottom
+    gsKit_prim_sprite(gsGlobal, x1, UI_Y(y1), x2, UI_Y(y1+thickness), z, FCEUSkin.frame); // Top
+    gsKit_prim_sprite(gsGlobal, x1, UI_Y(y1), x1+thickness, UI_Y(y2), z, FCEUSkin.frame); // Left
+    gsKit_prim_sprite(gsGlobal, x2-thickness, UI_Y(y1), x2, UI_Y(y2), z, FCEUSkin.frame); // Right
+    gsKit_prim_sprite(gsGlobal, x1, UI_Y(y2-thickness), x2, UI_Y(y2), z, FCEUSkin.frame); // Bottom
 
     // Background
-    gsKit_prim_quad_gouraud(gsGlobal, x1+thickness, y1+thickness,
-                                      x2-thickness, y1+thickness,
-                                      x1+thickness, y2-thickness,
-                                      x2-thickness, y2-thickness,
+    gsKit_prim_quad_gouraud(gsGlobal, x1+thickness, UI_Y(y1+thickness),
+                                      x2-thickness, UI_Y(y1+thickness),
+                                      x1+thickness, UI_Y(y2-thickness),
+                                      x2-thickness, UI_Y(y2-thickness),
                                       z+1,
                                       FCEUSkin.bgColor1, FCEUSkin.bgColor2,
                                       FCEUSkin.bgColor3, FCEUSkin.bgColor4);
@@ -93,18 +93,18 @@ void menu_bgtexture(GSTEXTURE *gsTexture, float x1, float y1, float x2, float y2
     int thickness = 3;
 
     // Border
-    gsKit_prim_sprite(gsGlobal, x1, y1, x2, y1+thickness, z, FCEUSkin.frame); // Top
-    gsKit_prim_sprite(gsGlobal, x1, y1, x1+thickness, y2, z, FCEUSkin.frame); // Left
-    gsKit_prim_sprite(gsGlobal, x2-thickness, y1, x2, y2, z, FCEUSkin.frame); // Right
-    gsKit_prim_sprite(gsGlobal, x1, y2-thickness, x2, y2, z, FCEUSkin.frame); // Bottom
+    gsKit_prim_sprite(gsGlobal, x1, UI_Y(y1), x2, UI_Y(y1+thickness), z, FCEUSkin.frame); // Top
+    gsKit_prim_sprite(gsGlobal, x1, UI_Y(y1), x1+thickness, UI_Y(y2), z, FCEUSkin.frame); // Left
+    gsKit_prim_sprite(gsGlobal, x2-thickness, UI_Y(y1), x2, UI_Y(y2), z, FCEUSkin.frame); // Right
+    gsKit_prim_sprite(gsGlobal, x1, UI_Y(y2-thickness), x2, UI_Y(y2), z, FCEUSkin.frame); // Bottom
 
     gsKit_prim_sprite_texture(gsGlobal, gsTexture,
         x1 + thickness,                        /* X1 */
-        y1 + thickness,                        /* Y1 */
+        UI_Y(y1 + thickness),                  /* Y1 */
         0.0f,                                  /* U1 */
         0.0f,                                  /* V1 */
         x2 - thickness,                        /* X2 */
-        y2 - thickness,                        /* Y2 */
+        UI_Y(y2 - thickness),                  /* Y2 */
         gsTexture->Width,                      /* U2 */
         gsTexture->Height,                     /* V2 */
         z + 1,                                 /* Z  */
@@ -211,7 +211,7 @@ static int menu_input(int port, int center_screen)
 
         gsKit_clear(gsGlobal, GS_SETREG_RGBAQ(0x00, 0x00, 0x00, 0x00, 0x00));
 
-        menu_primitive("Centering", &BG_TEX, 0, 0, gsGlobal->Width, gsGlobal->Height);
+        menu_primitive("Centering", &BG_TEX, 0, 0, gsGlobal->Width, UI_HEIGHT);
 
         DrawScreen(gsGlobal);
 
@@ -231,9 +231,9 @@ int Browser_Menu()
     int option_changed = 0;
 
     int menu_x1 = gsGlobal->Width  * 0.25;
-    int menu_y1 = gsGlobal->Height * 0.15;
+    int menu_y1 = UI_HEIGHT * 0.15;
     int menu_x2 = gsGlobal->Width  * 0.75;
-    int menu_y2 = gsGlobal->Height * 0.85 + FONT_HEIGHT;
+    int menu_y2 = UI_HEIGHT * 0.85 + FONT_HEIGHT;
     int text_line = menu_y1 + 4;
 
     char options[BROWSER_MENU_N][32] = {
@@ -267,6 +267,9 @@ int Browser_Menu()
                 }
                 else if (Settings.display == 2) {
                     strcpy(options_state[i], "DTV 720x480");
+                }
+                else if (IS_240P) {
+                    strcpy(options_state[i], "240p Pixel (NTSC)");
                 }
                 break;
             case 1:
@@ -354,7 +357,7 @@ int Browser_Menu()
             switch (i) {
                 case 0: // Display PAL/NTSC
                     Settings.display++;
-                    if (Settings.display >= 3) {
+                    if (Settings.display > DISPLAY_240P) {
                         Settings.display = 0;
                     }
                     if (Settings.display == 0) {
@@ -366,13 +369,16 @@ int Browser_Menu()
                     else if (Settings.display == 2) {
                         strcpy(options_state[i], "DTV 720x480");
                     }
+                    else if (IS_240P) {
+                        strcpy(options_state[i], "240p Pixel (NTSC)");
+                    }
 
                     init_custom_screen();
 
                     menu_x1 = gsGlobal->Width  * 0.25;
-                    menu_y1 = gsGlobal->Height * 0.15;
+                    menu_y1 = UI_HEIGHT * 0.15;
                     menu_x2 = gsGlobal->Width  * 0.75;
-                    menu_y2 = gsGlobal->Height * 0.85 + FONT_HEIGHT;
+                    menu_y2 = UI_HEIGHT * 0.85 + FONT_HEIGHT;
                     text_line = menu_y1 + 4;
                     option_changed = 1;
                     break;
@@ -388,9 +394,9 @@ int Browser_Menu()
                     init_custom_screen();
 
                     menu_x1 = gsGlobal->Width  * 0.25;
-                    menu_y1 = gsGlobal->Height * 0.15;
+                    menu_y1 = UI_HEIGHT * 0.15;
                     menu_x2 = gsGlobal->Width  * 0.75;
-                    menu_y2 = gsGlobal->Height * 0.85 + FONT_HEIGHT;
+                    menu_y2 = UI_HEIGHT * 0.85 + FONT_HEIGHT;
                     text_line = menu_y1 + 4;
                     option_changed = 1;
                     break;
@@ -505,9 +511,9 @@ void Ingame_Menu()
     int option_changed = 0;
 
     int menu_x1 = gsGlobal->Width  * 0.25;
-    int menu_y1 = gsGlobal->Height * 0.15;
+    int menu_y1 = UI_HEIGHT * 0.15;
     int menu_x2 = gsGlobal->Width  * 0.75;
-    int menu_y2 = gsGlobal->Height * 0.85 + FONT_HEIGHT;
+    int menu_y2 = UI_HEIGHT * 0.85 + FONT_HEIGHT;
 
     int text_line = menu_y1 + 4;
 
@@ -566,6 +572,11 @@ void Ingame_Menu()
 #ifdef SOUND_ON
     audsrv_stop_audio();
 #endif
+    if (IS_240P) {
+        game_wide = 1;
+        SetupNESGS();
+        game_wide = 0;
+    }
     gsKit_mode_switch(gsGlobal, GS_ONESHOT);
     gsGlobal->DrawOrder = GS_PER_OS;
 
@@ -587,7 +598,7 @@ void Ingame_Menu()
                 int y1 = text_line + INGAME_MENU_PALETTE_I*FONT_HEIGHT;
                 int y2 = text_line + (INGAME_MENU_PALETTE_I+1)*FONT_HEIGHT;
                 gsKit_prim_quad_gouraud(gsGlobal,
-                    menu_x1, y1, menu_x2, y1, menu_x1, y2, menu_x2, y2,
+                    menu_x1, UI_Y(y1), menu_x2, UI_Y(y1), menu_x1, UI_Y(y2), menu_x2, UI_Y(y2),
                     2,
                     FCEUSkin.bgColor1, FCEUSkin.bgColor2, FCEUSkin.bgColor3, FCEUSkin.bgColor4);
                 strcpy(options_buffer, options[INGAME_MENU_PALETTE_I]);
@@ -793,9 +804,9 @@ static void Ingame_Menu_Controls()
     int option_changed = 0;
 
     int menu_x1 = gsGlobal->Width  * 0.25;
-    int menu_y1 = gsGlobal->Height * 0.15;
+    int menu_y1 = UI_HEIGHT * 0.15;
     int menu_x2 = gsGlobal->Width  * 0.75;
-    int menu_y2 = gsGlobal->Height * 0.85 + FONT_HEIGHT;
+    int menu_y2 = UI_HEIGHT * 0.85 + FONT_HEIGHT;
 
     int text_line = menu_y1 + 4;
 
