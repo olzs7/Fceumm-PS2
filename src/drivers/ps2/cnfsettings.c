@@ -449,7 +449,7 @@ static void save_step(int n)
     char msg[32];
     int i;
 
-    sprintf(msg, "SAVE STEP %d %s", n, no_mx4sio ? "NO SD" : "SD");
+    sprintf(msg, "SAVE STEP %d %s XIO", n, no_mx4sio ? "NO SD" : "SD");
     /* twice: a queued picture is only shown after the next flip */
     for (i = 0; i < 2; i++) {
         gsKit_clear(gsGlobal, GS_SETREG_RGBAQ(0x00, 0x00, 0x00, 0x00, 0x00));
@@ -637,14 +637,14 @@ void Save_Global_CNF(char *CNF_path_p)
     // used for fioWrite below, so it's not one of the config variables.
 
     save_step(2);
-    fd = fioOpen(CNF_path_p, FIO_O_CREAT | FIO_O_WRONLY | FIO_O_TRUNC);
+    fd = fileXioOpen(CNF_path_p, FIO_O_CREAT | FIO_O_WRONLY | FIO_O_TRUNC, 0666);
     save_step(3);
     if (fd >= 0) {
-        if (CNF_size == fioWrite(fd, CNF_p, CNF_size))
+        if (CNF_size == fileXioWrite(fd, CNF_p, CNF_size))
             CNF_edited = false;
 
         save_step(4);
-        fioClose(fd);
+        fileXioClose(fd);
     }
     save_step(5);
     
