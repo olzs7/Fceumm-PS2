@@ -570,7 +570,7 @@ void Ingame_Menu()
     }
 
 #ifdef SOUND_ON
-    audsrv_stop_audio();
+    { extern int skip_snd; if (!skip_snd) audsrv_stop_audio(); }
 #endif
     if (IS_240P) {
         game_wide = 1;

@@ -442,16 +442,22 @@ void Save_Skin_CNF(char *CNF_path_p)
 
 //---------------------------------------------------------------------------
 /* TEMPORARY test build: shows how far saving the settings got */
-extern int no_mx4sio;
+extern int skip_usb, skip_hdd, skip_snd, skip_cd;
 
 static void show_msg(char *msg)
 {
+    char off[48];
     int i;
+
+    sprintf(off, "OFF%s%s%s%s%s", skip_usb ? " USB" : "", skip_hdd ? " HDD" : "",
+      skip_snd ? " SND" : "", skip_cd ? " CD" : "",
+      (skip_usb | skip_hdd | skip_snd | skip_cd) ? "" : " NONE");
 
     /* twice: a queued picture is only shown after the next flip */
     for (i = 0; i < 2; i++) {
         gsKit_clear(gsGlobal, GS_SETREG_RGBAQ(0x00, 0x00, 0x00, 0x00, 0x00));
         printXY(msg, gsGlobal->Width / 3, 100, 4, GS_SETREG_RGBAQ(0x80, 0x80, 0x80, 0x80, 0x00), 1, 0);
+        printXY(off, gsGlobal->Width / 3, 140, 4, GS_SETREG_RGBAQ(0x80, 0x80, 0x80, 0x80, 0x00), 1, 0);
         DrawScreen(gsGlobal);
     }
     for (i = 0; i < 60; i++)
@@ -462,7 +468,7 @@ static void save_step(int n)
 {
     char msg[32];
 
-    sprintf(msg, "SAVE STEP %d %s", n, no_mx4sio ? "NO SD" : "SD");
+    sprintf(msg, "SAVE STEP %d", n);
     show_msg(msg);
 }
 

@@ -107,6 +107,40 @@ void SetupGSKit()
     // 640x512, pal, tv
 }
 
+/* TEMPORARY test build: buttons held while starting leave groups of drivers out */
+int skip_usb = 0; /* R1: USB, MX4SIO, DS3/DS4 */
+int skip_hdd = 0; /* R2: hard disk and power off */
+int skip_snd = 0; /* L1: sound */
+int skip_cd = 0;  /* L2: CD/DVD */
+
+static void read_skip_buttons(void)
+{
+    static char buf[256] __attribute__((aligned(64)));
+    struct padButtonStatus b;
+    int i, state;
+    u32 start, now, pressed;
+
+    padPortOpen(0, 0, buf);
+    /* about 2 seconds */
+    for (i = 0; i < 200; i++) {
+        state = padGetState(0, 0);
+        if ((state == PAD_STATE_STABLE || state == PAD_STATE_FINDCTP1)
+          && padRead(0, 0, &b) != 0) {
+            pressed = 0xffff ^ b.btns;
+            if (pressed & PAD_R1) skip_usb = 1;
+            if (pressed & PAD_R2) skip_hdd = 1;
+            if (pressed & PAD_L1) skip_snd = 1;
+            if (pressed & PAD_L2) skip_cd = 1;
+        }
+
+        __asm__ volatile("mfc0 %0, $9" : "=r"(start));
+        do {
+            __asm__ volatile("mfc0 %0, $9" : "=r"(now));
+        } while (now - start < 2949120); /* 10 ms */
+    }
+    padPortClose(0, 0);
+}
+
 void InitPS2()
 {
     int i, sometime;
@@ -136,11 +170,20 @@ void InitPS2()
     SifExecModuleBuffer(&freemtap_irx, size_freemtap_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&freepad_irx, size_freepad_irx, 0, NULL, NULL);
 
+    mtapInit();
+    padInit(0);
+    mtapPortOpen(0);
+    read_skip_buttons();
+
 #ifdef SOUND_ON
+    if (!skip_snd) {
     SifExecModuleBuffer(&freesd_irx, size_freesd_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&audsrv_irx, size_audsrv_irx, 0, NULL, NULL);
+    }
 #endif
+    if (!skip_cd)
     SifExecModuleBuffer(&SMSUTILS_irx, size_SMSUTILS_irx, 0, NULL, NULL);
+    if (!skip_usb) {
     SifExecModuleBuffer(&usbd_irx, size_usbd_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&bdm_irx, size_bdm_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&bdmfs_fatfs_irx, size_bdmfs_fatfs_irx, 0, NULL, NULL);
@@ -150,55 +193,39 @@ void InitPS2()
         sometime = 0x01000000;
         while (sometime--) asm("nop\nnop\nnop\nnop");
     }
+    }
 
+    if (!skip_hdd) {
     SifExecModuleBuffer(&poweroff_irx, size_poweroff_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&ps2dev9_irx, size_ps2dev9_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&ps2atad_irx, size_ps2atad_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&ps2hdd_irx, size_ps2hdd_irx, sizeof(hddarg), hddarg, NULL);
     SifExecModuleBuffer(&ps2fs_irx, size_ps2fs_irx, sizeof(pfsarg), pfsarg, NULL);
+    }
 
     mcInit(MC_TYPE_XMC);
 
 #ifdef CDSUPPORT
+    if (!skip_cd) {
     SifExecModuleBuffer(&cdvd_irx, size_cdvd_irx, 0, NULL, NULL);
     cdInit(CDVD_INIT_INIT);
     CDVD_Init();
+    }
 #endif
 
 #ifdef SOUND_ON
+    if (!skip_snd)
     audsrv_init();
 #endif
 
-    mtapInit();
-    padInit(0);
-    mtapPortOpen(0);
+    if (!skip_usb)
     DS4_Init();
 }
 
-/* TEMPORARY test build: holding L1 while starting skips the MX4SIO driver */
-int no_mx4sio = 0;
-
 void load_mx4sio(void)
 {
-    struct padButtonStatus b;
-    int i, state;
-    u32 start, now;
-
-    /* watch L1 for about 1.5 seconds */
-    for (i = 0; i < 150; i++) {
-        state = padGetState(0, 0);
-        if ((state == PAD_STATE_STABLE || state == PAD_STATE_FINDCTP1)
-          && padRead(0, 0, &b) != 0 && ((0xffff ^ b.btns) & PAD_L1))
-            no_mx4sio = 1;
-
-        __asm__ volatile("mfc0 %0, $9" : "=r"(start));
-        do {
-            __asm__ volatile("mfc0 %0, $9" : "=r"(now));
-        } while (now - start < 2949120); /* 10 ms */
-    }
-
     /* MX4SIO shares the pad and card port: loaded after they are running */
-    if (!no_mx4sio)
+    if (!skip_usb)
         SifExecModuleBuffer(&mx4sio_bd_irx, size_mx4sio_bd_irx, 0, NULL, NULL);
 }
 

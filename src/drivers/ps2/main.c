@@ -603,6 +603,7 @@ static void DoFun();
 /***********************************/
 #define SAMPLERATES_SIZE 4
 static  int SND_sampleRates[SAMPLERATES_SIZE] = { 0, 11025, 22050, 44100 };
+extern int skip_snd;
 static void SND_Init();
        void SND_SetNextSampleRate();
         int SND_GetCurrSampleRate();
@@ -807,7 +808,7 @@ int main(int argc, char *argv[])
             DoFun();
 
 #ifdef SOUND_ON
-        audsrv_stop_audio();
+        if (!skip_snd) audsrv_stop_audio();
 #endif
         temp = strrchr((char *)path, '/');
         temp++;
@@ -1025,7 +1026,7 @@ void inline OutputSound(const int32 *tmpsnd, int32 ssize)
         ssound[i] = tmpsnd[i];
     }
 
-    audsrv_play_audio((char *)ssound, ssize << 1); //
+    if (!skip_snd) audsrv_play_audio((char *)ssound, ssize << 1); //
 }
 #endif
 
@@ -1055,6 +1056,7 @@ static void DoFun()
 
 static void SND_Init()
 {
+    if (skip_snd) return;
 #ifdef SOUND_ON
     FCEUI_SetSoundVolume(100);
 #else
