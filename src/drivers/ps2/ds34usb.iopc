@@ -215,15 +215,6 @@ static void get_report(pad_t *p, u8 type, u8 id, u16 length, sceUsbdDoneCallback
         p->ctrl_pending = 0;
 }
 
-static void poll_done(int result, int count, void *arg)
-{
-    pad_t *p = arg;
-
-    p->ctrl_pending = 0;
-    if (p->dev_id >= 0 && result == USB_RC_OK && count >= 10)
-        parse_report(p, p->ctrl_buf);
-}
-
 static void in_done(int result, int count, void *arg)
 {
     pad_t *p = arg;
@@ -250,26 +241,13 @@ static void start_reading(pad_t *p)
     read_next(p);
 }
 
-/* PC and phone drivers read these two feature reports before using the pad */
+/* reply to the feature report that wakes the DS4 up */
 static void mac_done(int result, int count, void *arg)
 {
     pad_t *p = arg;
 
     p->ctrl_pending = 0;
     if (p->dev_id >= 0)
-        start_reading(p);
-}
-
-static void calib_done(int result, int count, void *arg)
-{
-    pad_t *p = arg;
-
-    p->ctrl_pending = 0;
-    if (p->dev_id < 0)
-        return;
-
-    get_report(p, 3, 0x12, 16, mac_done);
-    if (!p->ctrl_pending)
         start_reading(p);
 }
 
@@ -300,7 +278,11 @@ static void config_done(int result, int count, void *arg)
         return;
     }
 
-    get_report(p, 3, 0x02, 37, calib_done);
+    /*
+     * Only report 0x12. A DS4 stays off without it, and after report 0x02
+     * devices plugged in later were not detected.
+     */
+    get_report(p, 3, 0x12, 16, mac_done);
     if (!p->ctrl_pending)
         start_reading(p);
 }
@@ -424,9 +406,6 @@ static void *rpc_handler(int cmd, void *data, int size)
             read_next(p);
             if (!p->out_sent)
                 send_output(p, 0);
-            /* nothing from the interrupt pipe yet: ask for the report directly */
-            if (!p->got_in)
-                get_report(p, 1, 0x01, sizeof(p->ctrl_buf), poll_done);
         }
 
         if (p->state[0] && rumble[i] != p->rumble_on)
