@@ -4,6 +4,8 @@
 #define NEWLIB_PORT_AWARE
 #include <fileio.h>
 #include <fileXio_rpc.h>
+#include <usbhdfsd-common.h>
+#include <io_common.h>
 #include <string.h>
 #include <libjpg_ps2_addons.h>
 
@@ -630,6 +632,54 @@ static void GoToHomeFolder(void)
     strzncpy(path, Settings.homepath, sizeof(path) - 1);
 }
 
+/*
+ * A 240p build started by a launcher from an MX4SIO card hangs when saving
+ * settings, but not after it has loaded itself again (Exit to ELF). Do that
+ * once at start. The "//" after the device name marks the second start.
+ */
+int relaunched = 0;
+
+static void relaunch_from_mx4sio(char *elf)
+{
+    static char target[300];
+    static const char *dev[2] = { "mass0:", "mass1:" };
+    char probe[300];
+    char *rest;
+    int i, try, dd, id, fd;
+
+    if (strncmp(elf, "mass", 4) || !(rest = strchr(elf, ':')))
+        return;
+    rest++;
+    if (!strncmp(rest, "//", 2)) { // second start: remove the mark
+        memmove(rest, rest + 1, strlen(rest));
+        relaunched = 1;
+        return;
+    }
+    while (*rest == '/')
+        rest++;
+
+    for (try = 0; try < 20; try++) { // the card may need a moment
+        for (i = 0; i < 2; i++) {
+            sprintf(probe, "%s/", dev[i]);
+            if ((dd = fileXioDopen(probe)) < 0)
+                continue;
+            id = fileXioIoctl2(dd, USBMASS_IOCTL_GET_DRIVERNAME, NULL, 0, NULL, 0);
+            fileXioDclose(dd);
+            if (id < 0 || memcmp(&id, "sdc", 3))
+                continue;
+            sprintf(probe, "%s/%s", dev[i], rest);
+            if ((fd = fioOpen(probe, FIO_O_RDONLY)) < 0)
+                return; // this program is not on the card
+            fioClose(fd);
+            sprintf(target, "%s//%s", dev[i], rest);
+            RunLoaderElf(target, "");
+            return;
+        }
+        for (dd = 0; dd < 6; dd++)
+            gsKit_vsync_wait();
+    }
+}
+
 int main(int argc, char *argv[])
 {
     int ret, sometime;
@@ -644,6 +694,7 @@ int main(int argc, char *argv[])
     // Setup PS2 here
     InitPS2();
     setupPS2Pad();
+    relaunch_from_mx4sio(argv[0]);
 
     // Init Settings
     strcpy(boot_path, argv[0]);

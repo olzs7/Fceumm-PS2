@@ -54,6 +54,7 @@ static int first_file_index;
 #define FILEENTRY_SIZE 2048
 
 extern int Browser_Menu();
+extern int relaunched;
 
 static inline char* strzncpy(char *d, const char *s, size_t l) { d[0] = 0; return strncat(d, s, l); }
 
@@ -747,7 +748,7 @@ char* Browser(int files_too, int menu_id)
         if (selection != oldselect) {
 
             gsKit_clear(gsGlobal, GS_SETREG_RGBAQ(0x00, 0x00, 0x00, 0x00, 0x00));
-            browser_primitive("FCEUltra PS2 B0.93 [x.3.3]", "Browser", &BG_TEX, menu_x1, menu_y1, menu_x2, menu_y2);
+            browser_primitive(relaunched ? "FCEUltra PS2 B0.93 [x.3.3] R" : "FCEUltra PS2 B0.93 [x.3.3]", "Browser", &BG_TEX, menu_x1, menu_y1, menu_x2, menu_y2);
 
             // Scroll the list only when the cursor would leave the screen
             if (selection < top)
