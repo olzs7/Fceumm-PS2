@@ -113,39 +113,8 @@ int skip_hdd = 0; /* R2: hard disk and power off */
 int skip_snd = 0; /* L1: sound */
 int skip_cd = 0;  /* L2: CD/DVD */
 
-static void read_skip_buttons(void)
-{
-    static char buf[256] __attribute__((aligned(64)));
-    struct padButtonStatus b;
-    int i, state;
-    u32 start, now, pressed;
-
-    padPortOpen(0, 0, buf);
-    /* about 2 seconds */
-    for (i = 0; i < 200; i++) {
-        state = padGetState(0, 0);
-        if ((state == PAD_STATE_STABLE || state == PAD_STATE_FINDCTP1)
-          && padRead(0, 0, &b) != 0) {
-            pressed = 0xffff ^ b.btns;
-            if (pressed & PAD_R1) skip_usb = 1;
-            if (pressed & PAD_R2) skip_hdd = 1;
-            if (pressed & PAD_L1) skip_snd = 1;
-            if (pressed & PAD_L2) skip_cd = 1;
-        }
-
-        __asm__ volatile("mfc0 %0, $9" : "=r"(start));
-        do {
-            __asm__ volatile("mfc0 %0, $9" : "=r"(now));
-        } while (now - start < 2949120); /* 10 ms */
-    }
-    padPortClose(0, 0);
-}
-
 void InitPS2()
 {
-    int i, sometime;
-    static char hddarg[] = "-o" "\0" "4" "\0" "-n" "\0" "20";
-    static char pfsarg[] = "-m" "\0" "4" "\0" "-o" "\0" "10" "\0" "-n" "\0" "40";
 
     SifInitRpc(0);
     // Reset IOP borrowed from uLaunchelf
@@ -170,9 +139,45 @@ void InitPS2()
     SifExecModuleBuffer(&freemtap_irx, size_freemtap_irx, 0, NULL, NULL);
     SifExecModuleBuffer(&freepad_irx, size_freepad_irx, 0, NULL, NULL);
 
+    mcInit(MC_TYPE_XMC);
+
     mtapInit();
     padInit(0);
     mtapPortOpen(0);
+}
+
+static void read_skip_buttons(void)
+{
+    struct padButtonStatus b;
+    int i, state;
+    u32 start, now, pressed;
+
+    /* about 2 seconds */
+    for (i = 0; i < 200; i++) {
+        state = padGetState(0, 0);
+        if ((state == PAD_STATE_STABLE || state == PAD_STATE_FINDCTP1)
+          && padRead(0, 0, &b) != 0) {
+            pressed = 0xffff ^ b.btns;
+            if (pressed & PAD_R1) skip_usb = 1;
+            if (pressed & PAD_R2) skip_hdd = 1;
+            if (pressed & PAD_L1) skip_snd = 1;
+            if (pressed & PAD_L2) skip_cd = 1;
+        }
+
+        __asm__ volatile("mfc0 %0, $9" : "=r"(start));
+        do {
+            __asm__ volatile("mfc0 %0, $9" : "=r"(now));
+        } while (now - start < 2949120); /* 10 ms */
+    }
+}
+
+/* called after the pad is open */
+void load_mx4sio(void)
+{
+    int i, sometime;
+    static char hddarg[] = "-o" "\0" "4" "\0" "-n" "\0" "20";
+    static char pfsarg[] = "-m" "\0" "4" "\0" "-o" "\0" "10" "\0" "-n" "\0" "40";
+
     read_skip_buttons();
 
 #ifdef SOUND_ON
@@ -203,8 +208,6 @@ void InitPS2()
     SifExecModuleBuffer(&ps2fs_irx, size_ps2fs_irx, sizeof(pfsarg), pfsarg, NULL);
     }
 
-    mcInit(MC_TYPE_XMC);
-
 #ifdef CDSUPPORT
     if (!skip_cd) {
     SifExecModuleBuffer(&cdvd_irx, size_cdvd_irx, 0, NULL, NULL);
@@ -220,10 +223,7 @@ void InitPS2()
 
     if (!skip_usb)
     DS4_Init();
-}
 
-void load_mx4sio(void)
-{
     /* MX4SIO shares the pad and card port: loaded after they are running */
     if (!skip_usb)
         SifExecModuleBuffer(&mx4sio_bd_irx, size_mx4sio_bd_irx, 0, NULL, NULL);
