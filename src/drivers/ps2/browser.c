@@ -170,7 +170,7 @@ int RomBrowserInput(int files_too, int inside_menu)
 
 #ifdef CDSUPPORT
 int listcdvd(const char *path, entries *FileEntry) {
-    static struct TocEntry TocEntryList[FILEENTRY_SIZE];
+    static struct TocEntry TocEntryList[FILEENTRY_SIZE] __attribute__((aligned(64)));
     char dir[1025];
     int i, n, t;
 
