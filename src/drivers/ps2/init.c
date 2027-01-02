@@ -107,11 +107,40 @@ void SetupGSKit()
     // 640x512, pal, tv
 }
 
+/* Some launchers leave the card/pad port in a state that hangs memory card
+   writes. Start the console's own drivers once, then reset again. */
+static void clean_start(void)
+{
+    u32 start, now;
+    int i;
+
+    SifInitRpc(0);
+    while (!SifIopReset(NULL, 0)){};
+    while (!SifIopSync()){};
+    SifInitRpc(0);
+
+    SifLoadModule("rom0:SIO2MAN", 0, NULL);
+    SifLoadModule("rom0:MCMAN", 0, NULL);
+    SifLoadModule("rom0:MCSERV", 0, NULL);
+
+    /* about 1.5 seconds: time for the driver to find the cards */
+    for (i = 0; i < 150; i++) {
+        __asm__ volatile("mfc0 %0, $9" : "=r"(start));
+        do {
+            __asm__ volatile("mfc0 %0, $9" : "=r"(now));
+        } while (now - start < 2949120); /* 10 ms */
+    }
+
+    SifExitRpc();
+}
+
 void InitPS2()
 {
     int i, sometime;
     static char hddarg[] = "-o" "\0" "4" "\0" "-n" "\0" "20";
     static char pfsarg[] = "-m" "\0" "4" "\0" "-o" "\0" "10" "\0" "-n" "\0" "40";
+
+    clean_start();
 
     SifInitRpc(0);
     // Reset IOP borrowed from uLaunchelf
